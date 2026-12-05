@@ -1,6 +1,6 @@
 # P12 presentation: about 10 minutes, then questions
 
-Every number here is in `results.csv` or `results/` (`fresh/`, `rl_results.csv`, `rl_v1/diagnosis.csv`, ...). Have them open in a second window so you can show the row when asked.
+Every number here is in `results.csv` or `results/` (`part1/`, `part2/`, `part3/`, `statistics/`, `old_versions/`). Have them open in a second window so you can show the row when asked.
 
 The deck is `../P12_presentation.pptx` (PowerPoint, in the project folder; the demo video is inside
 slide 5, and these notes are in its speaker notes too): open it in PowerPoint and press **F5** to start.
@@ -74,7 +74,7 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
 - **"Why did Part 3 version 1 fail, and isn't the curriculum a trick?"** Refusing at once is a sure 0;
   a random policy meets -lambda for early DONEs and the tick cost for looking, so PPO stops exploring before
   it finds the reward behind three looks. A curriculum (easy price first) is a standard remedy; we changed
-  only that, wrote it into the proposal before the second run, kept version 1 (`results/stop_v1/`), and
+  only that, wrote it into the proposal before the second run, kept version 1 (`results/old_versions/part3_v1/`), and
   scored both against the same frozen predictions.
 - **"How do you know PPO is near-optimal?"** The oracle knows the truth and says DONE at the first
   correct tick; no policy can earn more. PPO with evidence earns 87-98 % of it, the 2 s schedule 20 %.
@@ -97,7 +97,7 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
   check *after* the turn. "scarlet" works because we taught it as a synonym; the network
   itself never saw it.
 - **"You changed the code after the first run. Isn't that cheating?"** The CHECK rule and the
-  predictions were not changed, both versions are reported, and version 1's files are in `results/v1/`.
+  predictions were not changed, both versions are reported, and version 1's files are in `results/old_versions/part1_v1/`.
   The fixes came from measurements (waist trace, pixel colours, light list), and both versions
   pass the same rule.
 - **"Why hue and not RGB?"** Shading multiplies all three channels, so the dark half of a yellow
@@ -127,7 +127,7 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
 - **"Why did version 1 fail?"** PPO stopped at "always refuse" (reward 0) while a threshold on the
   training scenes earns +0.11 to +0.26. The useful thresholds (0.93-0.97) were squeezed into the top
   tenth of its input, and 40k steps were too few. We only saw it by comparing with that baseline. We
-  kept version 1 (`results/rl_v1/`), stretched the scale (-log10(1 - peak) / 4) and trained 120k steps.
+  kept version 1 (`results/old_versions/part2_v1/`), stretched the scale (-log10(1 - peak) / 4) and trained 120k steps.
 - **"Does it work now?"** With evidence, yes: 19/20 and 0 false "done", and 99/100 and 0 on fresh
   scenes, at every lambda. With confidence only, PPO still stalls at lambda 10 and 30; the threshold
   works there, and 13 of 24 policies reach it. For a one-dimensional threshold, the simple rule is the

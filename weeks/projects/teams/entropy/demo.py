@@ -4,7 +4,7 @@
     python demo.py --interactive      # type ANY instruction; the robot acts it out, captioned, live
     python demo.py --say "look at the scarlet ball" --agent twin --hide      # one instruction, looping
     python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse)
-    python demo.py --video            # -> data/demo.mp4, the video in slide 5 (then: python make_slides.py)
+    python demo.py --video            # -> data/demo.mp4, the video in slide 5 (then: python tools/make_slides.py)
     python demo.py --still            # -> data/demo_still.png (one frame; slide 5's cover)
 
 The live window shows exactly the frames the video is made of: the same camera, markers,

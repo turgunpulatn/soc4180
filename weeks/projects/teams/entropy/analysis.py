@@ -1,6 +1,6 @@
 """P12's statistics: how sure are the counts, is the network's confidence a probability, and what does theory say.
 
-    python analysis.py       # no simulation, about 5 s -> results/analysis_log.txt, analysis_*.csv, figures/calibration.png,
+    python analysis.py       # no simulation, about 5 s -> results/statistics/, results/figures/calibration.png,
                              #                                figures/risk_coverage.png
 
 1. EXACT 95 % INTERVALS (Clopper-Pearson) on the headline counts of the fresh scenes, and Fisher's exact test
@@ -14,8 +14,8 @@
    trusted: how many wrong "done"s at each coverage? One curve per trust score; the area under it (AURC,
    lower is better) is a threshold-free measure of how good a score is for refusing.
 
-Data: Part 2's cache (data/rl_cache.csv, the observation after the 2 s turn), results/fresh/results.csv,
-results/rl_results.csv and, if present, results/stop_results.csv. Fitted on split "train" (seeds 201-400) only.
+Data: Part 2's cache (data/rl_cache.csv, the observation after the 2 s turn), results/part1/fresh/results.csv,
+results/part2/rl_results.csv and, if present, results/part3/stop_results.csv. Fitted on split "train" (seeds 201-400) only.
 """
 
 from __future__ import annotations
@@ -31,9 +31,9 @@ import numpy as np  # noqa: E402
 
 import project as P  # noqa: E402
 import rl  # noqa: E402
-from rl_plot import INK, MUTED, STYLE, style_axes  # noqa: E402
+from tools.rl_plot import INK, MUTED, STYLE, style_axes  # noqa: E402
 
-OUT = P.RESULTS / "figures"
+OUT = P.FIGURES
 
 
 # =============================================================================
@@ -77,8 +77,8 @@ def counts_split(rows, agent, cond, key, lam="", ts="", split="fresh", dim=1.0):
 
 
 def intervals():
-    fresh1 = P.read_csv(P.RESULTS / "fresh" / "results.csv")
-    rl_rows = P.read_csv(P.RESULTS / "rl_results.csv")
+    fresh1 = P.read_csv(P.PART1 / "fresh" / "results.csv")
+    rl_rows = P.read_csv(P.PART2 / "rl_results.csv")
     table = [
         ("Part 1", "verifier: false done, ball absent", counts_part1(fresh1, "verify", "absent", "false_done")),
         ("Part 1", "twin: false done, ball absent", counts_part1(fresh1, "twin", "absent", "false_done")),
@@ -94,8 +94,8 @@ def intervals():
         ("Part 2", "best confidence threshold (lambda 10): correct, ball in view",
          counts_split(rl_rows, "rule_confidence", "present", "correct", 10)),
     ]
-    if (P.RESULTS / "stop_results.csv").exists():
-        st = P.read_csv(P.RESULTS / "stop_results.csv")
+    if (P.PART3 / "stop_results.csv").exists():
+        st = P.read_csv(P.PART3 / "stop_results.csv")
         table += [("Part 3", "PPO stopping (lambda 10, seed 0): correct, ball in view",
                    counts_split(st, "ppo_evidence", "present", "correct", 10, 0)),
                   ("Part 3", "PPO stopping (lambda 10, seed 0): false done, ball absent",
@@ -204,7 +204,7 @@ def main() -> int:
     fresh = first_looks("fresh")
     yf = np.array([int(r["correct"]) for r in fresh])
     present = np.array([r["condition"] == "present" for r in fresh])
-    rl_rows = P.read_csv(P.RESULTS / "rl_results.csv")
+    rl_rows = P.read_csv(P.PART2 / "rl_results.csv")
     chow = []
     for variant in rl.VARIANTS:
         pf = predict(models[variant], fresh, variant)
@@ -229,13 +229,13 @@ def main() -> int:
     say(f"   (a perfect score, which accepts every correct scene first: AURC {best:.3f}; accepting every scene: "
         f"{1 - y.mean():.3f} wrong)")
 
-    with (P.RESULTS / "analysis_intervals.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (P.STATS / "analysis_intervals.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-    with (P.RESULTS / "analysis_chow.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (P.STATS / "analysis_chow.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(chow[0])); w.writeheader(); w.writerows(chow)
     text = "\n".join(lines)
     print(text)
-    (P.RESULTS / "analysis_log.txt").write_text(text + "\n", encoding="utf-8")
+    (P.STATS / "analysis_log.txt").write_text(text + "\n", encoding="utf-8")
     figures(cal, curves)
     return 0
 

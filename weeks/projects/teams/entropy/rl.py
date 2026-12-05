@@ -2,8 +2,8 @@
 
     python rl.py                  # everything: build the cache, train, evaluate, live check, CHECK (about 25 min)
     python rl.py --build          # 1. simulate the training and test scenes once -> data/rl_cache.csv
-    python rl.py --train          # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models/*.zip
-    python rl.py --evaluate       # 3. every policy and the simple-rule baseline     -> results/rl_results.csv, rl_log.txt
+    python rl.py --train          # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part2/*.zip
+    python rl.py --evaluate       # 3. every policy and the simple-rule baseline     -> results/part2/rl_results.csv, rl_log.txt
     python rl.py --live           # 4. the chosen policy LIVE in MuJoCo, Part 1's conditions -> rl_live.csv, rl_live_log.txt
     python rl.py --demo           # replay: the learned agent on the two-step task, ball in view, then ball behind it
     python rl.py --say "look at the scarlet ball, then raise the hand on that side"
@@ -56,7 +56,7 @@ import project as P
 
 HERE = pathlib.Path(__file__).resolve().parent
 CACHE = P.DATA / "rl_cache.csv"
-MODELS = P.DATA / "models"
+MODELS = P.DATA / "models_part2"
 NAMES = P.NAMES
 
 LAMBDAS = (1, 3, 10, 30)
@@ -328,7 +328,7 @@ def evaluate():
                         d, k, r = decide(policy, ep, variant)
                         out.append(row(f"rl_{variant}", lam, ts, split, cond, seed, dim, d, k, r))
     for name, rows in (("rl_results.csv", out), ("rl_training.csv", fits)):
-        with (P.RESULTS / name).open("w", newline="", encoding="utf-8") as fh:
+        with (P.PART2 / name).open("w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     report(out, fits, held_out["test"])
 
@@ -411,7 +411,7 @@ def report(out, fits, eps):
     say(f"PART 2 CHECK (a-c) {'PASS' if all(verdict) else 'FAIL'}   ((d), the live agreement, is printed by --live)")
     text = "\n".join(lines)
     print(text)
-    (P.RESULTS / "rl_log.txt").write_text(text + "\n", encoding="utf-8")
+    (P.PART2 / "rl_log.txt").write_text(text + "\n", encoding="utf-8")
 
 
 def observation_v1(s, k, variant):
@@ -424,12 +424,12 @@ def observation_v1(s, k, variant):
 def diagnose_v1():
     """Why version 1 failed: its policies against the best simple rule, on version 1's own training scenes.
 
-    Uses data/rl_cache_v1.csv (version 1's cache, MuJoCo 4.0.1) and data/models_v1/ (its 24 policies,
-    raw peak, 40k steps). -> results/rl_v1/diagnosis.csv
+    Uses data/old_versions/rl_cache_part2_v1.csv (version 1's cache, MuJoCo 4.0.1) and data/old_versions/models_part2_v1/ (its 24 policies,
+    raw peak, 40k steps). -> results/old_versions/part2_v1/diagnosis.csv
     """
     from stable_baselines3 import PPO
 
-    cache, models = P.DATA / "rl_cache_v1.csv", P.DATA / "models_v1"
+    cache, models = P.DATA / "old_versions" / "rl_cache_part2_v1.csv", P.DATA / "old_versions" / "models_part2_v1"
     train_eps, test_eps = episodes("train", cache), episodes("test", cache)
     rows = []
     for variant in VARIANTS:
@@ -452,7 +452,7 @@ def diagnose_v1():
                              rule_test_present_correct=pc, rule_test_absent_false_done=fd))
             print(f"   {variant:10s} lambda {lam:>2}: PPO v1 training reward {', '.join(f'{x:+.3f}' for x in ppo)}   "
                   f"best simple rule {rule_r:+.3f} ({rows[-1]['rule']}): test {pc}/20 correct, {fd}/20 false done")
-    out = P.RESULTS / "rl_v1" / "diagnosis.csv"
+    out = P.OLD / "part2_v1" / "diagnosis.csv"
     with out.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     print(f"-> {out}")
@@ -510,7 +510,7 @@ def live(body, eyes, seeds=20):
         for seed in range(1, seeds + 1):
             rows.append(rl_scene(body, eyes, policy, variant, cond, seed))
         print(f"   {cond:16s} done ({time.time() - t0:4.0f} s)")
-    with (P.RESULTS / "rl_live.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (P.PART2 / "rl_live.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     lines = [f"\nLIVE: policy {CHOSEN} in MuJoCo, Part 1's conditions, seeds 1-{seeds} -> rl_live.csv",
              f"{'condition':16s} {'done':>6} {'correct':>8} {'false done':>11} {'hand up':>8} {'right hand':>11} {'looks':>6}"]
@@ -520,7 +520,7 @@ def live(body, eyes, seeds=20):
                      f"{sum(r['false_done'] for r in rs):8d}/{seeds} {sum(1 for r in rs if r['hand']):5d}/{seeds} "
                      f"{sum(r['correct_hand'] for r in rs):8d}/{seeds} {sum(int(r['looks'] or 0) for r in rs):6d}")
     # (d) the cache is faithful: the same decisions live as in the cached evaluation
-    cached = {(r["condition"], int(r["seed"])): r for r in P.read_csv(P.RESULTS / "rl_results.csv")
+    cached = {(r["condition"], int(r["seed"])): r for r in P.read_csv(P.PART2 / "rl_results.csv")
               if r["agent"] == f"rl_{CHOSEN[0]}" and r["lam"] == str(CHOSEN[1]) and r["train_seed"] == str(CHOSEN[2])
               and float(r["dim"]) == 1.0}
     agree = sum(1 for r in rows if r["condition"] in ("present", "absent")
@@ -531,7 +531,7 @@ def live(body, eyes, seeds=20):
     text = "\n".join(lines)
     print(text)
     # its own file: --evaluate rewrites rl_log.txt and must not erase the live check
-    (P.RESULTS / "rl_live_log.txt").write_text(text.lstrip("\n") + "\n", encoding="utf-8")
+    (P.PART2 / "rl_live_log.txt").write_text(text.lstrip("\n") + "\n", encoding="utf-8")
 
 
 # =============================================================================
@@ -546,7 +546,7 @@ def demo(body, eyes, args, instruction=None):
         runs.append(("present", 0, instruction))
     else:
         # prefer a scene where the learned agent looked again and got it right; none in our run, so the demo seed
-        res = [r for r in P.read_csv(P.RESULTS / "rl_results.csv")
+        res = [r for r in P.read_csv(P.PART2 / "rl_results.csv")
                if float(r["dim"]) == 1.0 and r["condition"] == "present"]
         ver = {r["seed"]: r for r in res if r["agent"] == "verify"}
         pick = [r for r in res if r["agent"] == f"rl_{variant}" and r["lam"] == str(CHOSEN[1])

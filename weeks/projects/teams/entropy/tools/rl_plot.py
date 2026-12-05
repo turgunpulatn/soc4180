@@ -1,6 +1,6 @@
-"""Part 2 and 3 figures, from results/rl_results.csv, data/rl_cache.csv and results/stop_results.csv.
+"""Part 2 and 3 figures, from results/part2/rl_results.csv, data/rl_cache.csv and results/part3/stop_results.csv.
 
-    python rl_plot.py      # -> results/figures/rl_lambda.png, rl_light.png, rl_policy.png, stop.png
+    python tools/rl_plot.py      # -> results/figures/rl_lambda.png, rl_light.png, rl_policy.png, stop.png
 
 1. rl_lambda.png   the price of a false "done" (lambda) against what each learned agent does
 2. rl_light.png    the light sweep: present balls kept, absent balls wrongly accepted
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import pathlib
+import sys
 
 import matplotlib
 
@@ -18,10 +19,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # the project folder, for project.py and rl.py
+
 import rl  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
-OUT = HERE / "results" / "figures"
+OUT = rl.P.FIGURES
 # categorical slots from the reference palette, fixed per agent; each also has its own marker + line style
 STYLE = {
     "verify": dict(color="#2a78d6", marker="o", ls="-", label="verify (hand-written rule)"),
@@ -174,7 +177,7 @@ def stop_figure():
     """Part 3: when each agent decides (fresh scenes), and the reward it earns at each price lambda."""
     import stop
 
-    rows = [r for r in rl.P.read_csv(rl.P.RESULTS / "stop_results.csv") if r["split"] == "fresh" and float(r["dim"]) == 1.0]
+    rows = [r for r in rl.P.read_csv(rl.P.PART3 / "stop_results.csv") if r["split"] == "fresh" and float(r["dim"]) == 1.0]
 
     def pick(agent, lam="", ts=""):
         return [r for r in rows if r["agent"] == agent and r["lam"] == str(lam) and r["train_seed"] == str(ts)]
@@ -233,12 +236,12 @@ def stop_figure():
 
 def main() -> int:
     OUT.mkdir(exist_ok=True)
-    rows = list(rl.P.read_csv(rl.P.RESULTS / "rl_results.csv"))
+    rows = list(rl.P.read_csv(rl.P.PART2 / "rl_results.csv"))
     lambda_figure(rows)
     light_figure(rows)
     policy_figure()
     print(f"-> {OUT / 'rl_lambda.png'}, {OUT / 'rl_light.png'}, {OUT / 'rl_policy.png'}")
-    if (rl.P.RESULTS / "stop_results.csv").exists():
+    if (rl.P.PART3 / "stop_results.csv").exists():
         stop_figure()
         print(f"-> {OUT / 'stop.png'}")
     return 0

@@ -162,7 +162,7 @@ time on present balls <= 1.0 s, and (d) the live run in MuJoCo agrees with the c
 tick) on >= 38 of 40 scenes.
 
 **Addendum, 2026-12-04, after Part 3's first run and before its second.** Version 1 (each lambda trained
-from scratch, `results/stop_v1/`) FAILED the check: at lambda >= 3, and for confidence only at every lambda,
+from scratch, `results/old_versions/part3_v1/`) FAILED the check: at lambda >= 3, and for confidence only at every lambda,
 PPO learned to refuse on the first picture (reward 0), while the best sequential rule earns +0.23 to +0.31
 on the training scenes. Only evidence at lambda 1 learned to look (98 % of the oracle's reward, 0.29 s).
 Version 2 changes one thing: a curriculum, the price rising 0.3 -> 1 -> 3 -> 10 -> 30 within one training

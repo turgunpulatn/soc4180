@@ -2,10 +2,10 @@
 
     python stop.py                # everything: cache, train, evaluate, live check, CHECK (about 15 min)
     python stop.py --build        # 1. every scene's turn, observed every 0.1 s for 3 s -> data/stop_cache.csv
-    python stop.py --train        # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_stop/
+    python stop.py --train        # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part3/
     python stop.py --evaluate     # 3. PPO, the fixed 2 s schedule, the best sequential rule, the oracle
-                                  #    -> results/stop_results.csv, stop_training.csv, stop_log.txt
-    python stop.py --live         # 4. the chosen policy LIVE in MuJoCo, tick by tick -> results/stop_live_log.txt
+                                  #    -> results/part3/stop_results.csv, stop_training.csv, stop_log.txt
+    python stop.py --live         # 4. the chosen policy LIVE in MuJoCo, tick by tick -> results/part3/stop_live_log.txt
     python stop.py --say "look at the scarlet ball"     # one instruction, printed tick by tick
 
 WHY A PART 3. Parts 1 and 2 turn for a fixed 2 s and then decide once. After the turn the ball is
@@ -45,7 +45,7 @@ import project as P
 import rl
 
 CACHE = P.DATA / "stop_cache.csv"
-MODELS = P.DATA / "models_stop"
+MODELS = P.DATA / "models_part3"
 TICK, HORIZON, TICK_COST = 0.1, 30, 0.02
 LAMBDAS, TRAIN_SEEDS, VARIANTS = rl.LAMBDAS, rl.TRAIN_SEEDS, rl.VARIANTS
 DONE, REFUSE, LOOK = rl.DONE, rl.REFUSE, rl.LOOK
@@ -147,7 +147,7 @@ CURRICULUM = (0.3,) + tuple(LAMBDAS)     # version 2: the price rises stage by s
 def train_chain(job):
     """Version 2: one PPO policy per (agent, seed), trained at a RISING price lambda, saved at each of LAMBDAS.
 
-    Version 1 trained each lambda from scratch (results/stop_v1/): at lambda >= 3, and for confidence only at
+    Version 1 trained each lambda from scratch (results/old_versions/part3_v1/): at lambda >= 3, and for confidence only at
     every lambda, PPO settled on "refuse on the first picture". Early in training a random agent pays -lambda
     for a DONE before the turn ends and the tick cost for looking, so refusing at once (a sure 0) wins before
     it ever finds the reward behind a few looks: a local optimum. The curriculum starts where looking pays
@@ -301,7 +301,7 @@ def evaluate():
                     for key, ep in sorted(eps.items()):
                         add(f"ppo_{variant}", lam, ts, split, key, ep, *decide(policy, ep, variant))
     for name, rows in (("stop_results.csv", out), ("stop_training.csv", fits)):
-        with (P.RESULTS / name).open("w", newline="", encoding="utf-8") as fh:
+        with (P.PART3 / name).open("w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     report(out, fits)
 
@@ -393,7 +393,7 @@ def report(out, fits):
     say(f"PART 3 CHECK (a-c) {'PASS' if all(ok) else 'FAIL'}   ((d), the live agreement, is printed by --live)")
     text = "\n".join(lines)
     print(text)
-    (P.RESULTS / "stop_log.txt").write_text(text + "\n", encoding="utf-8")
+    (P.PART3 / "stop_log.txt").write_text(text + "\n", encoding="utf-8")
 
 
 # =============================================================================
@@ -430,7 +430,7 @@ def live_episode(body, eyes, policy, variant, words, colour, cond, seed, dim=1.0
 
 def live(body, eyes, seeds=20):
     policy, variant = load_chosen()
-    cached = {(r["condition"], int(r["seed"])): r for r in P.read_csv(P.RESULTS / "stop_results.csv")
+    cached = {(r["condition"], int(r["seed"])): r for r in P.read_csv(P.PART3 / "stop_results.csv")
               if r["agent"] == f"ppo_{variant}" and r["lam"] == str(CHOSEN[1]) and r["train_seed"] == str(CHOSEN[2])
               and r["split"] == "test" and float(r["dim"]) == 1.0}
     agree, lines = 0, []
@@ -447,7 +447,7 @@ def live(body, eyes, seeds=20):
                  f"{'PASS' if agree >= 38 * seeds / 20 else 'FAIL'}")
     text = f"LIVE: policy {CHOSEN} in MuJoCo, deciding every 0.1 s, test seeds 1-{seeds}, light x 1\n" + "\n".join(lines)
     print(text)
-    (P.RESULTS / "stop_live_log.txt").write_text(text + "\n", encoding="utf-8")
+    (P.PART3 / "stop_live_log.txt").write_text(text + "\n", encoding="utf-8")
 
 
 def say(body, eyes, words, hide=False, seed=0):

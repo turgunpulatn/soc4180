@@ -1,6 +1,6 @@
 """P12's two figures, drawn from results.csv and confidence_sweep.csv (run project.py first).
 
-    python plot.py      # -> results/figures/false_done.png, confidence.png
+    python tools/plot.py      # -> results/figures/false_done.png, confidence.png
 
 1. false_done.png   how often each agent says "done" when it should not, per condition
 2. confidence.png   the heat-map peak on present vs absent balls, and the threshold sweep
@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import pathlib
+import sys
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # the project folder, for project.py and rl.py
 
 import project as P  # noqa: E402
 
@@ -25,8 +28,8 @@ COLOURS = {"verify": "#2a7ab9", "twin": "#d1495b", "confidence": "#e0a030"}
 
 def main() -> int:
     rows = [r for r in P.read_csv(P.RESULTS_CSV) if r["condition"] != "calibration"]
-    sweep = list(P.read_csv(P.RESULTS / "confidence_sweep.csv"))
-    out = P.RESULTS / "figures"
+    sweep = list(P.read_csv(P.PART1 / "confidence_sweep.csv"))
+    out = P.FIGURES
     out.mkdir(exist_ok=True)
     conds = list(dict.fromkeys(r["condition"] for r in rows))
     n = sum(1 for r in rows if r["condition"] == conds[0] and r["agent"] == "verify")

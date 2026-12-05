@@ -47,11 +47,11 @@ def steps(quick, retrain, sim_python=None):
             ("part3 evaluate", py + ["stop.py", "--evaluate"]),
             ("part3 live", py + ["stop.py", "--live"]),
             ("statistics", py + ["analysis.py"]),
-            ("figures", py + ["plot.py"]),
-            ("rl figures", py + ["rl_plot.py"]),
+            ("figures", py + ["tools/plot.py"]),
+            ("rl figures", py + ["tools/rl_plot.py"]),
             ("demo video", py + ["demo.py", "--video"]),
             ("demo still", py + ["demo.py", "--still"]),
-            ("slides", here + ["make_slides.py"])]
+            ("slides", here + ["tools/make_slides.py"])]
     return out
 
 
@@ -61,8 +61,8 @@ def main(argv=None) -> int:
     ap.add_argument("--retrain", action="store_true", help="rebuild the RL cache and retrain the 24 policies")
     ap.add_argument("--sim-python", help="the course environment's Python, for every simulation step")
     args = ap.parse_args(argv)
-    if not (HERE / "data" / "models").exists() and not args.retrain:
-        print("no trained policies in data/models: adding --retrain")
+    if not (HERE / "data" / "models_part2").exists() and not args.retrain:
+        print("no trained policies in data/models_part2: adding --retrain")
         args.retrain = True
     LOGS.mkdir(parents=True, exist_ok=True)
     summary, t_all = [], time.time()

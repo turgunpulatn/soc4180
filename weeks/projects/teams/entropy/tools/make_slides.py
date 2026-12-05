@@ -1,6 +1,6 @@
 """Build the presentation: ../P12_presentation.pptx (16 slides, speaker notes, the demo video inside).
 
-    python make_slides.py
+    python tools/make_slides.py
 
 Every number on a slide is read from the result files in results/ (results.csv,
 confidence_sweep.csv, rl_results.csv, stop_results.csv, analysis_*), and the charts are native PowerPoint charts made from them, so they can be
@@ -24,7 +24,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-HERE = pathlib.Path(__file__).resolve().parent
+HERE = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
 OUT = HERE.parent / "P12_presentation.pptx"
 FIG = HERE / "results" / "figures"
 VIDEO, POSTER = HERE / "data" / "demo.mp4", HERE / "data" / "demo_still.png"
@@ -55,7 +55,7 @@ def read(name):
 def data():
     with (HERE / "results.csv").open(encoding="utf-8", newline="") as fh:
         p1 = [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
-    rl = read("rl_results.csv")
+    rl = read("part2/rl_results.csv")
 
     def n1(cond, agent, key):
         return sum(int(r[key]) for r in p1 if r["condition"] == cond and r["agent"] == agent)
@@ -72,7 +72,7 @@ def data():
          "hands_absent": {a: sum(1 for r in p1 if r["condition"] == "two_step_absent" and r["agent"] == a and r["hand"])
                           for a in ("verify", "twin", "confidence")},
          "false_total": {a: sum(int(r["false_done"]) for r in p1 if r["agent"] == a) for a in ("verify", "twin", "confidence")},
-         "sweep": [r for r in read("confidence_sweep.csv") if round(float(r["threshold"]) * 10) == float(r["threshold"]) * 10],
+         "sweep": [r for r in read("part1/confidence_sweep.csv") if round(float(r["threshold"]) * 10) == float(r["threshold"]) * 10],
          "lams": (1, 3, 10, 30), "dims": (1.0, 0.7, 0.5, 0.3, 0.2, 0.1)}
     for a in ("rl_evidence", "rl_confidence", "rule_evidence", "rule_confidence"):
         for split in ("test", "fresh"):
@@ -85,15 +85,15 @@ def data():
         d[a + "_light"] = {dim: (n2(a, "present", dim, "correct"), n2(a, "absent", dim, "false_done")) for dim in d["dims"]}
         d[a + "_fresh"] = (n2(a, "present", 1.0, "correct", split="fresh"), n2(a, "absent", 1.0, "false_done", split="fresh"))
     # Part 1 on fresh scenes 401-500 (course environment), the version 1 diagnosis, PPO's training rewards
-    with (HERE / "results" / "fresh" / "results.csv").open(encoding="utf-8", newline="") as fh:
+    with (HERE / "results" / "part1" / "fresh" / "results.csv").open(encoding="utf-8", newline="") as fh:
         fresh = [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
     d["p1_fresh"] = {a: dict(false=sum(int(r["false_done"]) for r in fresh if r["agent"] == a),
                              hands=sum(1 for r in fresh if r["agent"] == a and r["condition"] == "two_step_absent" and r["hand"]),
                              present=sum(int(r["correct"]) for r in fresh if r["agent"] == a and r["condition"] == "present"),
                              scenes=len({(r["condition"], r["seed"]) for r in fresh}))
                      for a in ("verify", "twin", "confidence")}
-    d["v1"] = {(r["variant"], int(r["lam"])): r for r in read("rl_v1/diagnosis.csv")}
-    tr = read("rl_training.csv")
+    d["v1"] = {(r["variant"], int(r["lam"])): r for r in read("old_versions/part2_v1/diagnosis.csv")}
+    tr = read("part2/rl_training.csv")
     d["training"] = {(r["agent"], int(r["lam"]), r["train_seed"]): float(r["train_reward"]) for r in tr}
     d["converged"] = sum(1 for r in tr if r["agent"].startswith("rl_") and
                          float(r["train_reward"]) >= d["training"][("rule_" + r["agent"][3:], int(r["lam"]), "")] - 0.02)
@@ -106,7 +106,7 @@ def part3():
     """Part 3 (stop.py) and the statistics (analysis.py): every number the two new slides show."""
     import re
 
-    st = read("stop_results.csv")
+    st = read("part3/stop_results.csv")
 
     def summ(agent, lam="", ts="", split="fresh"):
         rs = [r for r in st if r["agent"] == agent and r["split"] == split and float(r["dim"]) == 1.0
@@ -127,20 +127,20 @@ def part3():
     out = {"stop": {"ev": med("ppo_evidence", 10), "ev_test": med("ppo_evidence", 10, "test"),
                     "co": med("ppo_confidence", 10), "co_test": med("ppo_confidence", 10, "test"), "sched": summ("schedule_verify"), "rule": summ("rule_evidence", 10),
                     "oracle": oracle}}
-    tr = read("stop_training.csv")
+    tr = read("part3/stop_training.csv")
     rule_r = {int(r["lam"]): float(r["train_reward"]) for r in tr if r["agent"] == "rule_" + "evidence"}
     rule_r.update({("c", int(r["lam"])): float(r["train_reward"]) for r in tr if r["agent"] == "rule_confidence"})
     out["stop"]["converged"] = sum(1 for r in tr if r["agent"].startswith("ppo_") and float(r["train_reward"]) >=
                                    rule_r[int(r["lam"]) if r["agent"] == "ppo_evidence" else ("c", int(r["lam"]))] - 0.02)
-    v1 = read("stop_v1/stop_training.csv")
+    v1 = read("old_versions/part3_v1/stop_training.csv")
     out["stop"]["v1_refused"] = sum(1 for r in v1 if r["agent"].startswith("ppo_") and float(r["train_reward"]) == 0)
-    live = (HERE / "results" / "stop_live_log.txt").read_text(encoding="utf-8")
+    live = (HERE / "results" / "part3" / "stop_live_log.txt").read_text(encoding="utf-8")
     out["stop"]["live"] = re.search(r"on (\d+/\d+) scenes", live).group(1)
-    log = (HERE / "results" / "analysis_log.txt").read_text(encoding="utf-8")
+    log = (HERE / "results" / "statistics" / "analysis_log.txt").read_text(encoding="utf-8")
     out["ece"] = {k: float(re.search(k + r"\s+ECE = ([0-9.]+)", log).group(1))
                   for k in ("HeatNet peak, read as a probability", "logistic, pixel evidence", "logistic, confidence only")}
-    out["chow"] = {(r["variant"], int(r["lam"])): r for r in read("analysis_chow.csv")}
-    out["ci"] = {r["what"]: r for r in read("analysis_intervals.csv")}
+    out["chow"] = {(r["variant"], int(r["lam"])): r for r in read("statistics/analysis_chow.csv")}
+    out["ci"] = {r["what"]: r for r in read("statistics/analysis_intervals.csv")}
     out["fisher_twin"] = re.search(r"verifier vs twin.*p = (\S+)", log).group(1)
     return out
 
@@ -458,7 +458,7 @@ def build(d):
             ("“scarlet” correct  ·  “crimson” refused",
              *(f"{p1[('new_word', a, 'correct')]}  ·  {20 - p1[('unknown_word', a, 'done')]}" for a in ("verify", "twin", "confidence")))]
     table(s, rows, 0.6, 4.5, (5.53, 2.2, 2.2, 2.2), size=15)
-    footer(s, deck, "results.csv (dated run)  ·  results/fresh/ (seeds 401–500, code frozen, course environment)  ·  CHECK PASS on both")
+    footer(s, deck, "results.csv (dated run)  ·  results/part1/fresh/ (seeds 401–500, code frozen, course environment)  ·  CHECK PASS on both")
 
     # 7 -- the trap --------------------------------------------------------
     sw = d["sweep"]
@@ -481,7 +481,7 @@ def build(d):
         [("0.50 keeps every present ball but says “done” on ", {}), ("8 of 20", {"bold": True}), (" absent ones.", {})],
         [("0.95 refuses every absent ball but loses ", {}), ("6 present", {"bold": True}), (" ones.", {})],
     ], size=16, spacing=12)
-    footer(s, deck, "results/confidence_sweep.csv  ·  x axis: the peak threshold; y axis: scenes out of 20")
+    footer(s, deck, "results/part1/confidence_sweep.csv  ·  x axis: the peak threshold; y axis: scenes out of 20")
 
     # 8 -- part 2: the MDP -------------------------------------------------------
     s = deck.slide(dark=True, notes=(
@@ -541,7 +541,7 @@ def build(d):
     text(s, 0.9 + cw + 0.4, 4.8, cw - 0.6, 0.4, "Diagnosis and fix", size=18, bold=True, color=GOOD)
     text(s, 0.9 + cw + 0.4, 5.25, cw - 0.6, 1.25, "Useful thresholds sit between 0.9 and 0.99, squeezed into the top tenth of "
          "PPO’s input, and 40k steps were too few. Version 2: confidence as −log10(1 − peak) / 4, and 120k steps.", size=14)
-    footer(s, deck, "results/rl_v1/diagnosis.csv  ·  version 1 kept in results/rl_v1/  ·  found by an outside review")
+    footer(s, deck, "results/old_versions/part2_v1/diagnosis.csv  ·  version 1 kept in results/old_versions/  ·  found by an outside review")
 
     # 10 -- version 2 results ----------------------------------------------------------
     ev, co, rc, lams = d["rl_evidence"], d["rl_confidence"], d["rule_confidence"], d["lams"]
@@ -571,7 +571,7 @@ def build(d):
     text(s, 6.73, 5.95, 6.0, 0.9, [[("Confidence only: ", {"bold": True, "color": BAD}),
                                     (f"safe at λ = 10 only by keeping {rcf[10][0]}/100 real balls (fresh). PPO still stalls "
                                      f"there: {d['converged']}/{d['policies']} policies reach the threshold.", {})]], size=14)
-    footer(s, deck, "results/rl_results.csv, rl_training.csv  ·  PPO: median of 3 seeds  ·  threshold chosen on training scenes only")
+    footer(s, deck, "results/part2/rl_results.csv, rl_training.csv  ·  PPO: median of 3 seeds  ·  threshold chosen on training scenes only")
 
     # 11 -- what PPO learned -------------------------------------------------------
     s = deck.slide(alt=True, notes=(
@@ -617,7 +617,7 @@ def build(d):
                                      (" for the verifier, PPO with pixel evidence and the λ = 10 threshold, even below the darkest "
                                       f"light PPO trained on. Not for every agent: Part 1’s confidence agent (0.663) says “done” on up to "
                                       f"{max(v[1] for v in cl.values())}/20 absent balls.", {})]], size=15)
-    footer(s, deck, "results/rl_results.csv  ·  6 light levels × 20 scenes × present / absent  ·  λ = 10; PPO: median of 3 seeds")
+    footer(s, deck, "results/part2/rl_results.csv  ·  6 light levels × 20 scenes × present / absent  ·  λ = 10; PPO: median of 3 seeds")
 
     # 13 -- part 3: when to stop looking -------------------------------------------------
     sp = d["stop"]
@@ -652,7 +652,7 @@ def build(d):
                                      ("Fix: ", {"bold": True, "color": GOOD}),
                                      (f"a curriculum, λ rising 0.3 → 30 in one run. Now {sp['converged']}/24 beat the best "
                                       f"simple rule; live MuJoCo agrees with the cache {sp['live']}.", {})]], size=15)
-    footer(s, deck, "stop.py  ·  results/stop_log.txt, stop_results.csv  ·  version 1 kept in results/stop_v1/  ·  PPO: median of 3 seeds")
+    footer(s, deck, "stop.py  ·  results/part3/stop_log.txt, stop_results.csv  ·  version 1 kept in results/old_versions/  ·  PPO: median of 3 seeds")
 
     # 14 -- theory check -----------------------------------------------------------------
     ece, chow, ci = d["ece"], d["chow"], d["ci"]
@@ -688,7 +688,7 @@ def build(d):
         [("0 of 100 is not “never”: ", {"bold": True}),
          (f"at most {float(v0['ci95_high']):.1%} (95 % CI). Verifier vs twin: p = {d['fisher_twin']}.", {})]],
         size=14, spacing=8)
-    footer(s, deck, "analysis.py  ·  results/analysis_log.txt, analysis_chow.csv, analysis_intervals.csv  ·  logistic fitted on training scenes only")
+    footer(s, deck, "analysis.py  ·  results/statistics/analysis_log.txt, analysis_chow.csv, analysis_intervals.csv  ·  logistic fitted on training scenes only")
 
     # 15 -- scorecard -----------------------------------------------------------------
     s = deck.slide(alt=True, notes=(

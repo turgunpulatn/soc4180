@@ -56,10 +56,10 @@ Libraries (all from the course `uv.lock`): MuJoCo (Apache-2.0), Stable-Baselines
 (`vendor/ubrain/g1_body`, Apache-2.0). We also used python-pptx (MIT) to build the slides only.
 
 **Mistakes we fixed along the way.** After the first full run we found three problems and fixed them
-without changing the predictions or the check rule. Version 1 is kept in `results/v1/`.
+without changing the predictions or the check rule. Version 1 is kept in `results/old_versions/part1_v1/`.
 1. The turn shook: in scene 3 the waist changed direction 14 times in 2 s. The calmer turn gives 0.
 2. Our first colour check used RGB distance. It recognised a ball's own colour on only 25-37 % of
-   its pixels, and 0 % in dim light. The hue check gets 87-100 % (`results/why_pixels.csv`).
+   its pixels, and 0 % in dim light. The hue check gets 87-100 % (`results/part1/why_pixels.csv`).
 3. Our "dim" setting first forgot the headlight. Now every light is dimmed.
 
 ## 3. The twin
@@ -94,15 +94,15 @@ scenes and the verifier never did.
 ![false done](results/figures/false_done.png)
 
 **Does it hold on new scenes?** We ran the same code on 100 new seeds (401-500) that we never looked
-at while building it (`results/fresh/`). Wrong "done" counts: verifier 1, twin 208, confidence 73
+at while building it (`results/part1/fresh/`). Wrong "done" counts: verifier 1, twin 208, confidence 73
 (out of 700 runs). The one mistake was a dim scene where the colour was right but the network's
-angle was 4.7 deg off. We also re-ran on a second laptop and on MuJoCo 4.0.1 (`results/reruns/`).
+angle was 4.7 deg off. We also re-ran on a second laptop and on MuJoCo 4.0.1 (`results/part1/reruns/`).
 A few scenes change between machines, but the result is the same.
 
 **Why confidence is a trap.** After the turn, present balls have a peak between 0.51 and 1.00 and
 absent balls between 0.21 and 0.94. The ranges overlap, so no threshold separates them. A threshold
 of 0.50 keeps every present ball but says "done" for 8 of 20 absent ones. A threshold of 0.95 refuses
-every absent ball but loses 6 present ones (`results/confidence_sweep.csv`).
+every absent ball but loses 6 present ones (`results/part1/confidence_sweep.csv`).
 
 ![confidence](results/figures/confidence.png)
 
@@ -126,7 +126,7 @@ The verifier works because it checks with a second source: the raw pixel colour.
 wrong network cannot make the floor look green.
 
 We tested two explanations with extra runs:
-- **Hue vs RGB** (`results/why.csv`). On the same final images, both checks work in normal light,
+- **Hue vs RGB** (`results/part1/why.csv`). On the same final images, both checks work in normal light,
   but in dim light RGB gets 0/20 and hue gets 18/20. This is why prediction 6 failed: we expected
   dim light to break the check, but that was only true for RGB.
 - **Confidence is not evidence.** On the first image, before any turn, absent balls reach a peak of
@@ -150,11 +150,11 @@ Theory says that if the agent knew P(correct), it should only say DONE when
 P > lambda / (1 + lambda). For lambda = 10 that means about 91 % sure.
 
 **Version 1 failed.** PPO learned "always refuse" (reward 0) for most settings, even where a simple
-threshold earned +0.21 to +0.29 (`results/rl_v1/diagnosis.csv`). The useful confidence values were
+threshold earned +0.21 to +0.29 (`results/old_versions/part2_v1/diagnosis.csv`). The useful confidence values were
 all squeezed between 0.9 and 0.99, so PPO could not tell them apart. We fixed this by feeding
 -log10(1 - peak) instead of the raw peak, and by training longer (120k steps). Version 1 is kept.
 
-**Version 2 results** (median of 3 seeds, `results/rl_results.csv`):
+**Version 2 results** (median of 3 seeds, `results/part2/rl_results.csv`):
 
 | agent | lambda | test: present correct / absent wrong (of 20) | new scenes (of 100) |
 | --- | ---: | ---: | ---: |
@@ -178,7 +178,7 @@ What we learned:
   as safe as its training scenes.
 
 **Live check:** we ran the chosen policy (evidence, lambda 10, seed 0) in MuJoCo as a fourth agent.
-It agrees with the cached evaluation on 40 of 40 scenes. In the light sweep (`results/rl_log.txt`) the
+It agrees with the cached evaluation on 40 of 40 scenes. In the light sweep (`results/part2/rl_log.txt`) the
 verifier and PPO with evidence say 0 wrong "done" at every light level. In the dark they refuse
 instead of lying.
 
@@ -195,12 +195,12 @@ It also sees how much the network's angle moved in the last 0.1 s.
 We compare against three things: the fixed 2 s schedule (Part 1), the best simple stopping rule
 (grid search), and an "oracle" that knows the truth and stops at the first correct moment.
 
-**Version 1 failed:** 21 of 24 policies learned to refuse on the very first image (`results/stop_v1/`).
+**Version 1 failed:** 21 of 24 policies learned to refuse on the very first image (`results/old_versions/part3_v1/`).
 Saying DONE too early costs -lambda and every look costs a little, so refusing at once looked safest.
 **Fix:** a curriculum. We train with lambda rising 0.3, 1, 3, 10, 30, so at the start looking clearly
 pays off. We wrote this change into the proposal before running it.
 
-**Version 2 results** (lambda 10, `results/stop_log.txt`):
+**Version 2 results** (lambda 10, `results/part3/stop_log.txt`):
 
 | agent | test: correct, wrong "done" (of 20) | new scenes (of 100) | time to decide | share of oracle reward |
 | --- | --- | --- | --- | --- |
@@ -235,7 +235,7 @@ pays off. We wrote this change into the proposal before running it.
 - **Theory vs PPO.** The rule "say DONE only if P > lambda / (1 + lambda)" is Chow's reject rule
   (1970). Using it with the logistic model gives 99 correct / 0 wrong at lambda 10 with evidence, the
   same as PPO. With confidence only it keeps 50 balls where PPO kept 0, so PPO's failure there was a
-  training problem, not missing information (`results/analysis_chow.csv`).
+  training problem, not missing information (`results/statistics/analysis_chow.csv`).
 
 ## 10. Limits and what we would run next
 

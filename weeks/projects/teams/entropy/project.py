@@ -78,6 +78,10 @@ import soc4180
 HERE = pathlib.Path(__file__).resolve().parent
 RESULTS_CSV = HERE / "results.csv"                   # Part 1, one row per scene and agent (where the course expects it)
 RESULTS = HERE / "results"                           # every other number the report quotes, and the figures
+PART1, PART2, PART3 = RESULTS / "part1", RESULTS / "part2", RESULTS / "part3"   # one folder per part
+STATS = RESULTS / "statistics"                       # analysis.py
+FIGURES = RESULTS / "figures"                        # every figure in the report and the slides
+OLD = RESULTS / "old_versions"                       # version 1 of each part, kept as it was
 DATA = HERE / "data"                                 # what the scripts need: the network, the RL models, the video
 CHECKPOINT = DATA / "heatnet.pt"      # old week 15 ground.py, default settings (git 7e79ce0)
 NAMES = ("red", "green", "blue", "yellow")
@@ -382,7 +386,7 @@ def main(argv=None) -> int:
     ap.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=list(CONDITIONS))
     ap.add_argument("--say", default=None, help="one instruction, run once by each agent, then replayed")
     ap.add_argument("--out", default=str(DATA / "rerun_results.csv"),
-                    help="where to write (default data/rerun_results.csv; results/results.csv is the report's run, kept as it is)")
+                    help="where to write (default data/rerun_results.csv; ./results.csv is the report's run, kept as it is)")
     ap.add_argument("--no-viewer", action="store_true")
     ap.add_argument("--demo-only", action="store_true", help="skip the battery; replay two_step_absent")
     ap.add_argument("--demo-seed", type=int, default=3)
