@@ -91,7 +91,7 @@ python rl.py --say "look at the crimson ball"
 python stop.py --say "look at the scarlet ball" --seed 3
 ```
 
-Everything at once: tests, all three parts, statistics, figures, video and slides (about 3 minutes;
+Everything at once: tests, all three parts, statistics, figures, video and slides (about 5 minutes;
 the slides need python-pptx):
 
 ```powershell
