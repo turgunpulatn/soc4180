@@ -22,6 +22,7 @@ entropy/
 ├── proposal.md        the question and the predictions, dated before the runs
 ├── report.md          the report
 ├── presentation.md    the talk, minute by minute, and questions to expect
+├── P12_presentation.pptx   the slides (16, the demo video inside); made by tools/make_slides.py
 ├── results.csv        Part 1 results, one row per scene and agent
 │
 ├── project.py         Part 1: the experiment, the twin and the CHECK  (run this for the check-in)
