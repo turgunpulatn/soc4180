@@ -264,4 +264,4 @@ python stop.py                         # retrain Part 3 (about 15 min)
 ```
 
 Machine: Windows 11 laptop, Intel Core i7-13700HX, CPU only, MuJoCo 3.12. `reproduce.py` takes
-about 150 s. A re-run writes to `data/` and never overwrites `results.csv` or `results/`.
+about 5 minutes. A re-run writes to `data/` and never overwrites `results.csv` or `results/`.

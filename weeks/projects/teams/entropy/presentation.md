@@ -3,7 +3,7 @@
 Every number here is in `results.csv` or `results/` (`part1/`, `part2/`, `part3/`, `statistics/`, `old_versions/`). Have them open in a second window so you can show the row when asked.
 
 The deck is `../P12_presentation.pptx` (PowerPoint, in the project folder; the demo video is inside
-slide 5, and these notes are in its speaker notes too): open it in PowerPoint and press **F5** to start.
+slide 6, and these notes are in its speaker notes too): open it in PowerPoint and press **F5** to start.
 Arrow keys or click to move; during questions, type a slide number and press **Enter** (`9` Enter)
 to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop only.
 
@@ -15,32 +15,38 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
    error: judge by the margins (0 vs 20).
 2. Rehearse the demo: `python demo.py` (about 10 s to compute, then four captioned clips loop in
    the viewer). Drag the window next to the slides. Then rehearse `python demo.py --interactive`
-   with the instructions under slide 5 below.
-3. The fallback is already made: the demo video is inside slide 5 (click it to play it). Say it is a recording if you use it.
+   with the instructions under slide 6 below.
+3. The fallback is already made: the demo video is inside slide 6 (click it to play it). Say it is a recording if you use it.
 4. Fill in the member names on slide 1, in `proposal.md` and in `report.md`. Decide who presents
    which slides: everyone should present something, and everyone should be able to explain
    the code they wrote ("coding for all").
 
-## Slide by slide (16 slides, about 10 minutes)
+## Slide by slide (15 slides in about 10 minutes, then 3 backup slides)
+
+The order follows the course's presentation template: question and prediction, setup and twin,
+live demo, table and CHECK, why, then the RL parts, the scorecard, and what surprised us.
+Slide 2 is a map: every course requirement and the slide that shows it.
 
 | min | slide | what to say |
 | --- | --- | --- |
-| 0-0.5 | **1. Title** | The G1 in MuJoCo, four balls, spoken instructions. Our question in one line: when should it say “I can’t”? |
-| 0.5-1 | **2. The question** | A network always points somewhere. Read the question. The predictions were written and dated *before* the first run. |
-| 1-1.5 | **3. The agent** | Parse -> HeatNet -> turn -> **check** -> act. Three agents make the **same movement**; only the verdict differs. |
-| 1.5-2 | **4. What we added** | “scarlet” (taught) and “crimson” (not taught); the skill “raise the hand on that side”; the hue check; the RL learner. |
-| 2-3.25 | **5. Live demo** (`python demo.py`, or the video in the slide) | Point at the **gaze ray** and the **robot's own view**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If there is time: `python demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
-| 3.25-4 | **6. Part 1 results** | Dated run: false “done” 0 / 12 / 44. Then **700 fresh scenes**, code frozen: 1 / 73 / 208, and the twin raised a hand for a missing ball 100 times out of 100, the verifier never. The verifier's errors are mostly false *refusals* (safe), in dim light. CHECK PASS on all four runs. |
-| 4-4.5 | **7. The trap** | Absent balls reach confidence 0.94 after the turn, 1.00 before it. No threshold separates them. |
-| 4.5-5 | **8. Part 2: RL** | State, actions DONE / REFUSE / LOOK, reward +1 / -lambda. The best policy refuses when P(correct) < lambda / (1 + lambda): lambda is the *price* of a false “done”. Both agents are measured against the best simple threshold. |
-| 5-5.5 | **9. Version 1 failed** | Say it plainly: our first PPO stopped at “always refuse”; a simple threshold earns more. We found it by comparing with that baseline (an outside review pointed us to it). So v1's “no lambda works” was wrong. Diagnosis: the useful thresholds were squeezed into the top tenth of the input, and training was too short. Fix: a stretched scale and 120k steps. |
-| 5.5-6.25 | **10. Version 2 results** | With evidence, PPO = verifier at every lambda: 19/20 and 0 false; **99/100 and 0 on fresh scenes**. With confidence only, safety has a price: the best threshold at lambda 10 keeps only **45/100** real balls. PPO still stalls at high lambda: 13 of 24 policies reach the threshold. |
-| 6.25-6.75 | **11. What PPO learned** | Hue decides, but at confidence 0.999 PPO needs no matching pixel: a **blind spot** it learned because absent balls never reached 0.99 in training. The hand-written verifier never trusts confidence. |
-| 6.75-7 | **12. Light sweep** | 0 false “done” at every light level for the verifier, PPO with evidence and the lambda-10 threshold; not for Part 1's looser confidence agent (up to 8/20). |
-| 7-8 | **13. Part 3: when to stop looking** | Part 2 never looked again because the 2 s turn had already settled: the ball is centred after 0.3 s. So the robot now decides **every 0.1 s, from the first picture**: an optimal-stopping problem. Version 1 failed again (21/24 learned "refuse on the first picture", a local optimum); a **curriculum** over lambda fixed it. PPO decides in **0.29 s instead of 2 s**, 98/100 and 0 false on fresh scenes, **87 % of the oracle's reward** (schedule: 20 %). Live 40/40. |
-| 8-8.75 | **14. Theory check** | The network's confidence is not a probability: ECE 0.19 (peak 0.6-0.7 is right 35 % of the time). Calibrate it and apply **Chow's rule (1970)**, refuse when p < lambda / (1 + lambda): it reproduces PPO with evidence, and keeps 50/100 with confidence where Part 2's PPO stalled at 0. 0/100 means at most 3.6 % (95 % CI); verifier vs twin p = 2e-59. |
-| 8.75-9.5 | **15. Scorecard** | 10 of 15 held, 4 failed, 1 unclear. Name the failures (3, 6, R3, S3) and why R2 is unclear. S3 failed in a good way: watching the confidence change during the turn carries information one glance does not. Part 3 was scored on version 2, after a dated addendum. |
-| 9.5-10 | **16. Takeaways** | Refuse when a second sense disagrees; refuse when P(correct) < lambda / (1 + lambda), which is Chow's rule and what PPO learns given the evidence, a curriculum and a baseline; decide as soon as the evidence is in (0.3 s, not 2 s); check between every step of a plan. |
+| 0-0.5 | **1. Title** | The team. The G1 in MuJoCo, four balls, spoken instructions. Our question in one line: when should it say “I can’t”? |
+| 0.5 | **2. Course requirements** | Five seconds: “this slide maps each requirement to its slide.” It is there for reading, not for talking. |
+| 0.5-1.5 | **3. Question and prediction** | Read the question as written in the proposal, then the six predictions with their numbers. They were dated 2026-11-27, *before* the first run, together with the CHECK rule. Parts 2 and 3 have their own dated predictions. |
+| 1.5-2.25 | **4. Setup and the twin** | Parse -> HeatNet -> turn -> **check** -> act. The twin is the same agent with **one change**: the check is removed. Same scenes, seeds and movement, so the check is the only cause of a difference. |
+| 2.25-2.75 | **5. What we added** | “scarlet” (taught) and “crimson” (not taught); the skill “raise the hand on that side”; the hue check; the RL learner. Below: the course code we started from, and the licences. |
+| 2.75-4.25 | **6. Live demo** (`python demo.py`) | Run it live. Point at the **gaze ray** and the **robot's own view**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If the live demo fails, click the video in the slide and **say it is a recording**. If there is time: `python demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
+| 4.25-5.25 | **7. Table and CHECK line** | The table is `results.csv`. Read the absent row: twin 20 of 20, verifier 0. Two-step, ball absent: the twin raised a hand 20 times, the verifier never. False “done” over 140 scenes: 0 / 12 / 44; on 700 fresh scenes, code frozen: 1 / 73 / 208. Then the CHECK line exactly as `project.py` prints it: **CHECK PASS**, with the rule from the proposal. |
+| 5.25-6 | **8. Why** | Two explanations, each tested by a run (`why.py`). The twin fails because the network always answers: absent balls reach a peak of 1.00 on the first picture. The verifier works because it asks a second sense: in dim light the RGB test says “done” 0/20, the hue test 18/20. That is also why prediction 6 failed. |
+| 6-6.25 | **9. The confidence trap** | Could a confidence threshold replace the check? No threshold separates present from absent balls (0.94 after the turn, 1.00 before it). |
+| 6.25-6.75 | **10. Part 2: RL** | State, actions DONE / REFUSE / LOOK, reward +1 / -lambda. The best policy refuses when P(correct) < lambda / (1 + lambda): lambda is the *price* of a false “done”. Both agents are measured against the best simple threshold. |
+| 6.75-7.25 | **11. Version 1 failed** | Say it plainly: our first PPO stopped at “always refuse”; a simple threshold earns more. We found it by comparing with that baseline. Diagnosis: the useful thresholds were squeezed into the top tenth of the input, and training was too short. Fix: a stretched scale and 120k steps. Version 1 is kept. |
+| 7.25-7.75 | **12. Version 2 results** | With evidence, PPO = verifier at every lambda: 19/20 and 0 false; **99/100 and 0 on fresh scenes**. With confidence only, safety has a price: the best threshold at lambda 10 keeps only **45/100** real balls. |
+| 7.75-8.5 | **13. Part 3: when to stop looking** | The robot now decides **every 0.1 s, from the first picture**. Version 1 failed again (21/24 learned “refuse on the first picture”); a **curriculum** over lambda fixed it. PPO decides in **0.29 s instead of 2 s**, 98/100 and 1 false on fresh scenes, **87 % of the oracle's reward** (schedule: 20 %). Live 40/40. |
+| 8.5-9.25 | **14. Scorecard** | 10 of 15 held, 4 failed, 1 unclear. Name the failures (3, 6, R3, S3) and why R2 is unclear. Part 3 was scored on version 2, after a dated addendum. |
+| 9.25-10 | **15. What surprised us, and next** | Our answer: refuse when a second sense disagrees with the network. What surprised us: dim light did not break the check, the threshold was less bad than we said, PPO never looked again, and both first PPO versions refused everything. Next: a decoy ball of the same colour, balls that start out of view. Then questions. |
+| backup | **16. What PPO learned** | For questions: hue decides, but at confidence 0.999 PPO needs no matching pixel, a **blind spot** it learned because absent balls never reached 0.99 in training. |
+| backup | **17. Light sweep** | For questions: 0 false “done” at every light level for the verifier, PPO with evidence and the lambda-10 threshold; not for Part 1's looser confidence agent (up to 8/20). |
+| backup | **18. Theory check** | For questions: the network's confidence is not a probability (ECE 0.19). Calibrate it and apply **Chow's rule (1970)**: it reproduces PPO with evidence. 0/100 means at most 3.6 % (95 % CI); verifier vs twin p = 2e-59. |
 
 ## What you must understand before presenting
 

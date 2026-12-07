@@ -4,8 +4,8 @@
     python demo.py --interactive      # type ANY instruction; the robot acts it out, captioned, live
     python demo.py --say "look at the scarlet ball" --agent twin --hide      # one instruction, looping
     python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse)
-    python demo.py --video            # -> data/demo.mp4, the video in slide 5 (then: python tools/make_slides.py)
-    python demo.py --still            # -> data/demo_still.png (one frame; slide 5's cover)
+    python demo.py --video            # -> data/demo.mp4, the video in slide 6 (then: python tools/make_slides.py)
+    python demo.py --still            # -> data/demo_still.png (the video's cover) and results/figures/scene_wide.png
 
 The live window shows exactly the frames the video is made of: the same camera, markers,
 captions and the robot's own view, rendered as the clip plays.
@@ -50,7 +50,7 @@ import numpy as np
 import project as P
 
 HERE = pathlib.Path(__file__).resolve().parent
-VIDEO = P.DATA / "demo.mp4"                  # make_slides.py puts it into slide 5 of ../P12_presentation.pptx
+VIDEO = P.DATA / "demo.mp4"                  # make_slides.py puts it into slide 6 of ../P12_presentation.pptx
 SEED = 3
 WORDS = "look at the {c} ball, then raise the hand on that side"
 AGENT_TEXT = {
@@ -679,6 +679,27 @@ def interactive(body, rec, who="verify", hide=False, dim=1.0, seed=SEED):
         win.close()
 
 
+def scene_picture(body, path, w=1440, h=900):
+    """The G1 standing among the four balls, on the demo's stage: the title picture of the slides and the PDF."""
+    import mujoco
+    from PIL import Image
+
+    m = stage_model(body)
+    m.vis.global_.offwidth, m.vis.global_.offheight = max(m.vis.global_.offwidth, w), max(m.vis.global_.offheight, h)
+    d = mujoco.MjData(m)
+    d.qpos[:] = body.data.qpos                         # standing, before any instruction
+    d.mocap_pos[:] = body.balls
+    mujoco.mj_forward(m, d)
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    cam.lookat[:] = (0.8, -0.3, 0.85)                  # in front of the robot, looking back at it
+    cam.distance, cam.azimuth, cam.elevation = 4.2, 186, -8
+    renderer = mujoco.Renderer(m, h, w)
+    renderer.update_scene(d, camera=cam)
+    Image.fromarray(renderer.render()).save(path)
+    print(f"-> {path}")
+
+
 def video(body, clips, still=False):
     import imageio
     from PIL import Image
@@ -689,6 +710,8 @@ def video(body, clips, still=False):
         path.parent.mkdir(exist_ok=True)
         Image.fromarray(film.frame(clips[1], len(clips[1]["frames"]) + 10)).save(path)
         print(f"-> {path}")
+        body.reset()
+        scene_picture(body, P.FIGURES / "scene_wide.png")
         return 0
     path = VIDEO
     with imageio.get_writer(path, fps=film.fps, codec="libx264", quality=8, macro_block_size=8) as out:
@@ -712,7 +735,7 @@ def main(argv=None) -> int:
     ap.add_argument("--light", type=float, default=1.0, help="multiply every light (--say, --interactive)")
     ap.add_argument("--seed", type=int, default=SEED, help="the arrangement of the balls (--say, --interactive)")
     ap.add_argument("--mujoco", action="store_true", help="MuJoCo's own viewer (orbit with the mouse) instead of the window")
-    ap.add_argument("--video", action="store_true", help="write data/demo.mp4 (the video in slide 5)")
+    ap.add_argument("--video", action="store_true", help="write data/demo.mp4 (the video in slide 6)")
     ap.add_argument("--still", action="store_true", help="write one captioned frame to data/demo_still.png")
     args = ap.parse_args(argv)
     import torch

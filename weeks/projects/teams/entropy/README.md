@@ -21,8 +21,9 @@ entropy/
 ├── README.md          start here
 ├── proposal.md        the question and the predictions, dated before the runs
 ├── report.md          the report
+├── P12_report.pdf     the same report as a designed PDF (made by tools/make_report_pdf.py)
 ├── presentation.md    the talk, minute by minute, and questions to expect
-├── P12_presentation.pptx   the slides (16, the demo video inside); made by tools/make_slides.py
+├── P12_presentation.pptx   the slides (15 + 3 backup, the demo video inside); made by tools/make_slides.py
 ├── results.csv        Part 1 results, one row per scene and agent
 │
 ├── project.py         Part 1: the experiment, the twin and the CHECK  (run this for the check-in)
@@ -34,7 +35,7 @@ entropy/
 ├── reproduce.py       runs everything and prints one summary
 ├── test_p12.py        the tests
 │
-├── tools/             helpers: the figures (plot.py, rl_plot.py) and the slides (make_slides.py)
+├── tools/             helpers: the figures (plot.py, rl_plot.py), the slides (make_slides.py), the PDF (make_report_pdf.py)
 │
 ├── results/           everything we measured
 │   ├── part1/         confidence sweep, the "why" runs, fresh/ (100 new scenes), reruns/ (other machines)
@@ -49,7 +50,7 @@ entropy/
     ├── models_part2/  trained PPO policies for Part 2
     ├── models_part3/  trained PPO policies for Part 3
     ├── rl_cache.csv, stop_cache.csv   the simulated scenes the RL trains on
-    ├── demo.mp4       the demo video (also inside slide 5)
+    ├── demo.mp4       the demo video (also inside slide 6)
     └── old_versions/  version 1's policies and cache
 ```
 
@@ -112,7 +113,7 @@ Retraining from scratch: `python rl.py` (about 25 min) and `python stop.py` (abo
 | Prediction before the run | `proposal.md`, dated 2026-11-27 (Part 2: 11-28, Part 3: 12-04) |
 | The CHECK | the last line of `python project.py --no-viewer` |
 | Every number from a CSV | `results.csv` and `results/` |
-| Presentation + demo | `presentation.md`, `demo.py`, the video in slide 5 as a backup |
+| Presentation + demo | `presentation.md`, `demo.py`, the video in slide 6 as a backup; slide 2 of the deck maps every requirement to its slide |
 
 ## Who did what
 
