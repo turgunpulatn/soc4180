@@ -65,7 +65,7 @@ The main experiment (about 1 minute; prints the table and `CHECK PASS`):
 python project.py --no-viewer
 ```
 
-The demo: type an instruction and the robot does it in a window. Try `look at the scarlet ball`,
+The demo: type an instruction and the robot does it in a window (press `f` for full screen). Try `look at the scarlet ball`,
 `look at the crimson ball`, then `:hide` and `:agent twin`:
 
 ```powershell

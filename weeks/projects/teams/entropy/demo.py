@@ -1,6 +1,6 @@
 """The demo for the talk: captioned clips of the G1, live in a window or as an MP4.
 
-    python demo.py                    # the four demo clips, looping in a window (space: pause, n: next, q: quit)
+    python demo.py                    # the four demo clips, looping in a window (space: pause, n: next, f: full screen, q: quit)
     python demo.py --interactive      # type ANY instruction; the robot acts it out, captioned, live
     python demo.py --say "look at the scarlet ball" --agent twin --hide      # one instruction, looping
     python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse)
@@ -38,6 +38,7 @@ never sees them.
 from __future__ import annotations
 
 import argparse
+import functools
 import math
 import pathlib
 import re
@@ -210,7 +211,18 @@ def captions(clip, i, dt):
 # 3. Drawing: markers in the 3-D scene, the robot's own view, the demo camera.
 # =============================================================================
 def add_geoms(scene, clip, i, cap):
-    """The halo around the named ball, the gaze ray and the network's point, into an mjvScene."""
+    """The halo around the named ball, the gaze ray and the network's point, into an mjvScene.
+
+    They are marked as decoration, so they cast no shadow on the floor."""
+    import mujoco
+
+    n0 = scene.ngeom
+    _markers(scene, clip, i, cap)
+    for j in range(n0, scene.ngeom):
+        scene.geoms[j].category = mujoco.mjtCatBit.mjCAT_DECOR
+
+
+def _markers(scene, clip, i, cap):
     import mujoco
 
     a = clip["ann"][min(i, len(clip["ann"]) - 1)]
@@ -256,6 +268,41 @@ def cross_colour(cap):
     return (40, 220, 120) if cap["accepted"] else (255, 120, 40)
 
 
+def stage_model(body):
+    """A copy of the scene for the audience camera only: a calm navy floor and sky, less mirror, more contrast.
+
+    The robot's own camera (Eyes) keeps the course's original model, so nothing the robot sees, and
+    no result, changes. Only what the audience sees is restyled.
+    """
+    import copy
+
+    import mujoco
+
+    m = copy.deepcopy(body.model)
+    for i in range(m.ntex):
+        a, w, h, c = m.tex_adr[i], m.tex_width[i], m.tex_height[i], m.tex_nchannel[i]
+        t = m.tex_data[a:a + w * h * c].reshape(h, w, c).astype(np.float32)
+        if mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_TEXTURE, i) == "groundplane":
+            v = t[:, :, :3].mean(axis=2, keepdims=True)              # two navy squares, barely different,
+            yy, xx = np.mgrid[0:h, 0:w]                                # each outlined by a thin teal line
+            line = ((yy % (h // 2)) < 3) | ((xx % (w // 2)) < 3)
+            new = np.where(line[:, :, None], (34, 92, 118), np.where(v > 40, (17, 34, 68), (14, 29, 60)))
+        else:                                                       # the sky: same gradient, deeper navy
+            new = t[:, :, :3] * np.array([0.45, 0.5, 0.6]) + np.array([4, 10, 26])
+        t[:, :, :3] = new
+        m.tex_data[a:a + w * h * c] = np.clip(t, 0, 255).astype(np.uint8).ravel()
+    floor = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_MATERIAL, "groundplane")
+    if floor >= 0:
+        m.mat_reflectance[floor] = 0.0                              # no mirror image of the robot
+    m.light_diffuse[:] = np.minimum(m.light_diffuse * 1.25, 1.0)    # a stronger key light: crisper shadows
+    m.light_specular[:] = 0.4
+    m.vis.headlight.ambient[:] = 0.18
+    m.vis.headlight.diffuse[:] = 0.45
+    m.vis.rgba.haze[:] = (0.03, 0.08, 0.18, 1.0)
+    m.vis.quality.offsamples = 8                                    # smoother edges
+    return m
+
+
 def set_camera(cam):
     cam.lookat[:] = CAMERA["lookat"]
     cam.distance, cam.azimuth, cam.elevation = CAMERA["distance"], CAMERA["azimuth"], CAMERA["elevation"]
@@ -279,6 +326,7 @@ def project_point(p, w, h):
 # 4. The film: one finished frame (scene + markers + captions + the robot's view). The live
 #    window and the video both show these frames, so what you see live is what the MP4 shows.
 # =============================================================================
+@functools.lru_cache(maxsize=None)
 def font(size, bold=False):
     from PIL import ImageFont
 
@@ -294,27 +342,46 @@ def font(size, bold=False):
 TONES = {"good": (27, 160, 105), "bad": (215, 75, 35), "neutral": (60, 70, 90)}
 
 
+@functools.lru_cache(maxsize=1024)
+def _text_image(text, size, bold, fill):
+    """One caption drawn once into a small transparent image; frames reuse it (drawing text is the slow part)."""
+    from PIL import Image, ImageDraw
+
+    f = font(size, bold)
+    _, _, r, b = f.getbbox(text)
+    im = Image.new("RGBA", (max(1, int(r) + 2), max(1, int(b) + 2)), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((0, 0), text, font=f, fill=fill)
+    return im
+
+
+def put(img, xy, text, size, bold=False, fill=(245, 245, 240)):
+    """Draw text at xy, exactly as ImageDraw.text would, from the cache."""
+    t = _text_image(text, size, bold, fill)
+    img.paste(t, (int(round(xy[0])), int(round(xy[1]))), t)
+
+
+BAND = np.array((12, 20, 38), np.uint16) * 215                    # the dark caption bands, 215/255 opaque
+
+
 def compose(rgb, clip, i, cap, w, h):
     from PIL import Image, ImageDraw
 
-    img = Image.fromarray(rgb).convert("RGBA")
-    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    dr = ImageDraw.Draw(over)
-    dr.rectangle([0, 0, w, 118], fill=(12, 20, 38, 215))
-    dr.rectangle([0, h - 118, w, h], fill=(12, 20, 38, 215))
-    img = Image.alpha_composite(img, over)
+    rgb = rgb.copy()
+    for rows in (slice(0, 118), slice(h - 118, h)):
+        rgb[rows] = ((rgb[rows].astype(np.uint16) * 40 + BAND) // 255).astype(np.uint8)
+    img = Image.fromarray(rgb)
     dr = ImageDraw.Draw(img)
-    dr.text((32, 18), cap["head"], font=font(34, True), fill=(240, 170, 60))
-    dr.text((32, 62), cap["sub"], font=font(22), fill=(200, 210, 225))
-    dr.text((32, 88), cap["said"], font=font(22, True), fill=(245, 245, 240))
-    dr.text((32, h - 104), cap["status"], font=font(24, True), fill=(245, 245, 240))
-    dr.text((32, h - 70), cap["truth"], font=font(20), fill=(185, 195, 211))
+    put(img, (32, 18), cap["head"], 34, True, (240, 170, 60))
+    put(img, (32, 62), cap["sub"], 22, False, (200, 210, 225))
+    put(img, (32, 88), cap["said"], 22, True, (245, 245, 240))
+    put(img, (32, h - 104), cap["status"], 24, True, (245, 245, 240))
+    put(img, (32, h - 70), cap["truth"], 20, False, (185, 195, 211))
     if cap["verdict"]:
         f = font(26, True)
         tw = dr.textlength(cap["verdict"], font=f)
         x0, y0 = 32, h - 118 - 62
         dr.rounded_rectangle([x0, y0, x0 + tw + 36, y0 + 48], radius=10, fill=TONES[cap["tone"]])
-        dr.text((x0 + 18, y0 + 9), cap["verdict"], font=f, fill=(255, 255, 255))
+        put(img, (x0 + 18, y0 + 9), cap["verdict"], 26, True, (255, 255, 255))
     s = 224
     if clip["named"]:                                      # the label above the halo
         bx, by = project_point(clip["balls"][clip["target"]] + np.array([0, 0, 0.3]), w, h)
@@ -329,14 +396,14 @@ def compose(rgb, clip, i, cap, w, h):
         bx = min(max(bx, tw / 2 + 16), right_edge - tw / 2)          # inside the picture, left of the inset
         by = min(max(by, 158), h - 190)
         dr.rounded_rectangle([bx - tw / 2 - 10, by - 30, bx + tw / 2 + 10, by], radius=8, fill=(12, 20, 38))
-        dr.text((bx - tw / 2, by - 27), label, font=f, fill=(240, 200, 70))
+        put(img, (bx - tw / 2, by - 27), label, 20, True, (240, 200, 70))
     pic = Image.fromarray(eye_picture(clip, i, 256, cross_colour(cap))).resize((s, s), Image.NEAREST)
     x0, y0 = w - s - 28, 138
     dr.rectangle([x0 - 4, y0 - 4, x0 + s + 4, y0 + s + 4], fill=(12, 20, 38))
     img.paste(pic, (x0, y0))
-    dr.text((x0, y0 + s + 10), "the robot's own view (64 x 64)", font=font(18), fill=(235, 238, 242))
-    dr.text((x0, y0 + s + 32), "+ = where the network points", font=font(18), fill=(235, 238, 242))
-    return np.asarray(img.convert("RGB"))
+    put(img, (x0, y0 + s + 10), "the robot's own view (64 x 64)", 18, False, (235, 238, 242))
+    put(img, (x0, y0 + s + 32), "+ = where the network points", 18, False, (235, 238, 242))
+    return np.asarray(img)
 
 
 class Film:
@@ -345,7 +412,7 @@ class Film:
     def __init__(self, body, w=1280, h=720):
         import mujoco
 
-        m = body.model
+        m = stage_model(body)
         m.vis.global_.offwidth = max(m.vis.global_.offwidth, w)
         m.vis.global_.offheight = max(m.vis.global_.offheight, h)
         self.m, self.w, self.h = m, w, h
@@ -387,61 +454,113 @@ class Film:
 
 
 # =============================================================================
-# 5. Showing it: a live window (OpenCV), MuJoCo's own viewer, or a video file.
+# 5. Showing it: a live window (tkinter), MuJoCo's own viewer, or a video file.
 # =============================================================================
-WINDOW = "P12 - words to actions   (space: pause   n: next clip   q / Esc: quit)"
+WINDOW = "P12 - words to actions   (space: pause   n: next clip   f: full screen   q / Esc: quit)"
 
 
 class Window:
-    """The live window: shows Film frames at the film's speed. Space pauses, n skips, q or Esc quits."""
+    """The live window, in tkinter (part of Python, so it runs in the course environment as is).
+
+    Shows Film frames at the film's speed; the picture scales with the window. Space pauses,
+    n skips to the next clip, f toggles full screen (for the projector), q or Esc quits.
+    """
 
     def __init__(self, film):
-        import cv2
+        import tkinter as tk
 
-        self.cv2, self.film = cv2, film
-        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
-        cv2.resizeWindow(WINDOW, film.w, film.h)
-        self.last = None
+        from PIL import Image, ImageTk
+
+        try:                                               # sharp on high-DPI Windows screens
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except (AttributeError, OSError):
+            pass
+        self.tk, self.Image, self.ImageTk, self.film = tk, Image, ImageTk, film
+        self.root = tk.Tk()
+        self.root.title(WINDOW)
+        self.root.configure(bg="black")
+        scale = min(1.0, 0.9 * self.root.winfo_screenwidth() / film.w, 0.85 * self.root.winfo_screenheight() / film.h)
+        self.root.geometry(f"{int(film.w * scale)}x{int(film.h * scale)}")
+        self.label = tk.Label(self.root, bg="black", bd=0, highlightthickness=0)
+        self.label.pack(fill="both", expand=True)
+        self.pressed, self.closed, self.last, self.photo = [], False, None, None
+        self.root.bind("<Key>", lambda e: self.pressed.append(e.keysym.lower()))
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.lift()
+        self.root.focus_force()
 
     def open(self):
-        try:
-            return self.cv2.getWindowProperty(WINDOW, self.cv2.WND_PROP_VISIBLE) >= 1
-        except self.cv2.error:
-            return False
+        return not self.closed
+
+    def _key(self):
+        """Let the window handle its events; return the next key pressed, if any."""
+        if not self.closed:
+            try:
+                self.root.update()
+            except self.tk.TclError:
+                self.closed = True
+        return self.pressed.pop(0) if self.pressed else None
 
     def show(self, rgb, wait_ms):
-        """Show a frame, then handle keys for wait_ms. Returns "quit", "next" or None."""
+        """Show a frame, then handle keys until wait_ms after the call. Returns "quit", "next" or None."""
+        end = time.time() + max(1, wait_ms) / 1000         # drawing the frame counts toward the wait
         self.last = rgb
-        self.cv2.imshow(WINDOW, rgb[:, :, ::-1])
-        return self.keys(wait_ms)
+        img = self.Image.fromarray(rgb)
+        w, h = self.label.winfo_width(), self.label.winfo_height()
+        if w > 1 and h > 1:                                # fit the window, keeping 16:9
+            s = min(w / img.width, h / img.height)
+            if abs(s - 1) > 0.01:
+                img = img.resize((max(1, int(img.width * s)), max(1, int(img.height * s))), self.Image.BILINEAR)
+        if self.photo is not None and (self.photo.width(), self.photo.height()) == img.size:
+            self.photo.paste(img)                          # reuse the image: much faster than a new one
+        else:
+            self.photo = self.ImageTk.PhotoImage(img)
+            self.label.configure(image=self.photo)
+        return self.keys_until(end)
 
     def keys(self, wait_ms):
-        key = self.cv2.waitKey(max(1, int(wait_ms))) & 0xFF
-        if key in (ord("q"), 27) or not self.open():
-            return "quit"
-        if key == ord("n"):
-            return "next"
-        if key == ord(" "):                                # pause until space again
-            while True:
-                key = self.cv2.waitKey(50) & 0xFF
-                if key in (ord("q"), 27) or not self.open():
-                    return "quit"
-                if key in (ord(" "), ord("n")):
-                    return "next" if key == ord("n") else None
-        return None
+        return self.keys_until(time.time() + max(1, wait_ms) / 1000)
+
+    def keys_until(self, end):
+        while True:
+            key = self._key()
+            if self.closed or key in ("q", "escape"):
+                return "quit"
+            if key == "n":
+                return "next"
+            if key == "f":
+                self.root.attributes("-fullscreen", not self.root.attributes("-fullscreen"))
+            if key == "space":                             # pause until space again
+                while True:
+                    time.sleep(0.03)
+                    key = self._key()
+                    if self.closed or key in ("q", "escape"):
+                        return "quit"
+                    if key in ("space", "n"):
+                        return "next" if key == "n" else None
+            left = end - time.time()
+            if left <= 0:
+                return None
+            time.sleep(min(0.004, left))
 
     def play(self, clip):
         """Play one clip, ending on its verdict. Returns "quit", "next" or None."""
+        start = time.time()                                # each frame has its own time: no drift
         for i in range(self.film.length(clip)):
-            t0 = time.time()
             img = self.film.frame(clip, i)
-            act = self.show(img, 1000 * (self.film.dt - (time.time() - t0)))
+            act = self.show(img, 1000 * (start + (i + 1) * self.film.dt - time.time()))
             if act:
                 return act
         return None
 
     def close(self):
-        self.cv2.destroyAllWindows()
+        if not self.closed:
+            self.closed = True
+            try:
+                self.root.destroy()
+            except self.tk.TclError:
+                pass
 
 
 def loop(body, clips):
@@ -465,7 +584,8 @@ def mujoco_loop(body, clips):
     import mujoco
     import soc4180
 
-    m, d = body.model, body.data
+    m = stage_model(body)
+    d = mujoco.MjData(m)
     dt = 17 * m.opt.timestep
     with soc4180.launch_viewer(m, d, passive=True) as viewer:
         while viewer.is_running():
