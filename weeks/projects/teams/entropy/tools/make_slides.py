@@ -29,15 +29,60 @@ OUT = HERE.parent / "P12_presentation.pptx"
 FIG = HERE / "results" / "figures"
 VIDEO, POSTER = HERE / "data" / "demo.mp4", HERE / "data" / "demo_still.png"
 
-# The look: deep navy (the MuJoCo scene's own sky) with one amber accent; one colour per agent.
-NAVY, NAVY_CARD, INK, INK_SOFT = "13203A", "1F3054", "15213A", "4A5568"
-LIGHT, LIGHT_ALT, CARD, RULE = "FFFFFF", "EEF2F7", "FFFFFF", "D5DCE6"
-ON_DARK, ON_DARK_SOFT, AMBER = "EEF0F3", "B9C3D3", "E8A33D"
-AGENT = {"verify": "2A78D6", "twin": "D9552A", "confidence": "C98500", "rl": "1BAF7A", "rl_conf": "C98500",
-         "rule": "C2427A"}
-GOOD, BAD, AMBER_DARK = "137A52", "B3401B", "9A6A00"
+# The look: every slide deep navy with teal-to-blue line waves; one bright colour per agent.
+NAVY, NAVY_CARD, INK, INK_SOFT = "081634", "112A5C", "F3F6FB", "A9B8D3"
+LIGHT, LIGHT_ALT, CARD, RULE = "0D1E45", "112A5C", "112A5C", "2B4275"
+ON_DARK, ON_DARK_SOFT, AMBER = "F3F6FB", "A9B8D3", "3FE0C5"     # AMBER is now the teal accent
+HIGHLIGHT, TABLE_HEAD, PAPER = "0E4A6B", "1D5FA8", "FFFFFF"    # a card that stands out, table headers, figure panels
+AGENT = {"verify": "4D9FFF", "twin": "FF7A4D", "confidence": "F2B33D", "rl": "2FD39A", "rl_conf": "F2B33D",
+         "rule": "E06AA3"}
+GOOD, BAD, AMBER_DARK = "3DDC97", "FF7A59", "F2B544"
 FONT = "Calibri"
 W, H = 13.333, 7.5
+WAVE_BIG, WAVE_CORNER = FIG / "wave_big.png", FIG / "wave_corner.png"
+
+
+def waves():
+    """Draw the two background waves (many thin lines, teal to blue) as transparent PNGs."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.collections import LineCollection
+    from matplotlib.colors import LinearSegmentedColormap
+
+    cmap = LinearSegmentedColormap.from_list("w", ["#3FE0C5", "#2EA8E6", "#2A5BFF"])
+
+    def draw(path, w, h, n, amp, base, fade_left):
+        x = np.linspace(0, 1, 600)
+        lines, cols = [], []
+        for i in range(n):
+            t = i / (n - 1)
+            y = (base + amp * (0.55 * np.sin(2 * np.pi * (0.8 * x + 0.30 * t))
+                               + 0.30 * np.sin(2 * np.pi * (1.9 * x - 0.55 * t) + 1.0)) * (0.35 + 0.65 * x)
+                 + 0.18 * t * amp)
+            lines.append(np.column_stack([x, y]))
+            cols.append(cmap(t))
+        fig = plt.figure(figsize=(w, h), dpi=200)
+        fig.patch.set_alpha(0)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(0, 1), ax.set_ylim(0, 1), ax.axis("off")
+        ax.patch.set_alpha(0)
+        lc = LineCollection(lines, colors=cols, linewidths=0.6, alpha=0.75)
+        ax.add_collection(lc)
+        if fade_left:      # fade to transparent towards the left, so text sits on clean navy
+            fig.canvas.draw()
+            img = np.asarray(fig.canvas.buffer_rgba()).copy()
+            ramp = np.clip(np.linspace(-0.25, 1.0, img.shape[1]), 0, 1) ** 1.5
+            img[:, :, 3] = (img[:, :, 3] * ramp[None, :]).astype(np.uint8)
+            plt.imsave(path, img)
+        else:
+            fig.savefig(path, transparent=True)
+        plt.close(fig)
+
+    FIG.mkdir(parents=True, exist_ok=True)
+    draw(WAVE_BIG, W, 1.9, 70, 0.30, 0.42, fade_left=False)
+    draw(WAVE_CORNER, 7.0, 1.6, 45, 0.30, 0.45, fade_left=True)
 
 
 def rgb(h):
@@ -155,11 +200,17 @@ class Deck:
         self.blank = self.prs.slide_layouts[6]
         self.n = 0
 
-    def slide(self, dark=False, alt=False, notes=""):
+    def slide(self, dark=False, alt=False, notes="", big_wave=False):
         s = self.prs.slides.add_slide(self.blank)
         fill = s.background.fill
         fill.solid()
-        fill.fore_color.rgb = rgb(NAVY if dark else LIGHT_ALT if alt else LIGHT)
+        fill.fore_color.rgb = rgb(NAVY if dark else LIGHT)
+        if big_wave:     # the title and the closing slide: a wave across the bottom
+            wave = s.shapes.add_picture(str(WAVE_BIG), 0, Inches(H - 1.9), Inches(W), Inches(1.9))
+        else:        # content slides: a small wave in the top-right corner, behind the title
+            wave = s.shapes.add_picture(str(WAVE_CORNER), Inches(W - 7.0), 0, Inches(7.0), Inches(1.6))
+        wave.name = "background wave"
+        wave._element.nvPicPr.cNvPr.set("descr", "")
         s.dark = dark
         self.n += 1
         if notes:
@@ -285,7 +336,7 @@ def table(s, rows, x, y, widths, size=14, colours=None):
         for c, val in enumerate(row):
             cell = tbl.cell(r, c)
             cell.fill.solid()
-            cell.fill.fore_color.rgb = rgb(INK if r == 0 else (LIGHT if r % 2 else LIGHT_ALT))
+            cell.fill.fore_color.rgb = rgb(TABLE_HEAD if r == 0 else (LIGHT if r % 2 else LIGHT_ALT))
             cell.margin_left = Inches(0.15)
             par = cell.text_frame.paragraphs[0]
             par.alignment = PP_ALIGN.LEFT if c == 0 or len(widths) == 3 else PP_ALIGN.CENTER
@@ -314,7 +365,7 @@ def build(d):
     p1 = d["p1"]
 
     # 1 -- title ------------------------------------------------------------
-    s = deck.slide(dark=True, notes=(
+    s = deck.slide(dark=True, big_wave=True, notes=(
         "The Unitree G1 in MuJoCo, four coloured balls, and spoken instructions. Our question in one line: "
         "when should the robot say 'I can't'? (About 30 seconds.)"))
     # the right part of the slide, full height: crop the 16:10 render's sides to that shape, keeping the robot
@@ -324,11 +375,11 @@ def build(d):
     pic.crop_left = 0.17
     pic.crop_right = 1 - keep - 0.17
     pic._element.nvPicPr.cNvPr.set("descr", "The G1 robot standing among four coloured balls in MuJoCo")
-    text(s, 0.6, 1.7, 5.5, 0.3, "P12  ·  ROBOT AND AI  ·  UNITREE G1 IN MUJOCO", size=13, bold=True, color=AMBER)
-    text(s, 0.6, 2.15, 5.6, 2.2, "Words to actions: when should the robot refuse?", size=40, bold=True)
-    text(s, 0.6, 4.45, 5.4, 1.0, "A verifying agent with a new word, a new skill, and a learned (RL) sense "
+    text(s, 0.6, 1.0, 5.5, 0.3, "P12  ·  ROBOT AND AI  ·  UNITREE G1 IN MUJOCO", size=13, bold=True, color=AMBER)
+    text(s, 0.6, 1.45, 5.6, 2.2, "Words to actions: when should the robot refuse?", size=40, bold=True)
+    text(s, 0.6, 3.75, 5.4, 1.0, "A verifying agent with a new word, a new skill, and a learned (RL) sense "
          "of when to say “I can’t”.", size=17, color=ON_DARK_SOFT)
-    text(s, 0.6, 5.95, 5.6, 0.9, ["TEAM ENTROPY  ·  SOC4180", "Nigmanxodjayev Turgunpulat (leader)  ·  Axmedov Jasurbek",
+    text(s, 0.6, 4.75, 5.6, 0.9, ["TEAM ENTROPY  ·  SOC4180", "Nigmanxodjayev Turgunpulat (leader)  ·  Axmedov Jasurbek",
                                "Sayfillayev Sardorbek  ·  Yorqulov Abdulvoris"], size=13, color=ON_DARK_SOFT)
 
     # 2 -- the question -----------------------------------------------------
@@ -347,7 +398,7 @@ def build(d):
          ("? Does that hold for a new word and a new two-step skill? And can the robot ", {}),
          ("learn", {"bold": True}), (" when to refuse?", {})],
     ], size=18, spacing=14)
-    card(s, 8.35, 1.95, 4.4, 4.75)
+    card(s, 8.35, 1.95, 4.4, 4.75, HIGHLIGHT)
     picture(s, FIG / "head_camera.png", 8.6, 2.2, w=3.9, alt="The robot's 64 by 64 head camera picture: four balls")
     text(s, 8.6, 6.2, 3.9, 0.35, "What the robot sees: its 64 × 64 head camera", size=12, color=INK_SOFT,
          align=PP_ALIGN.CENTER)
@@ -366,7 +417,7 @@ def build(d):
     for i, (t, sub) in enumerate(steps):
         x = 0.6 + i * (bw + gap)
         is_check = t == "Check"
-        c = card(s, x, 1.95, bw, 1.55, NAVY if is_check else CARD)
+        c = card(s, x, 1.95, bw, 1.55, HIGHLIGHT if is_check else CARD)
         c.name = f"step {t}"
         col, soft = (ON_DARK, ON_DARK_SOFT) if is_check else (INK, INK_SOFT)
         text(s, x + 0.15, 2.12, bw - 0.3, 0.4, t, size=20, bold=True, color=col, align=PP_ALIGN.CENTER)
@@ -402,7 +453,7 @@ def build(d):
     for i, (t, body) in enumerate(items):
         x = 0.6 + i * (cw + 0.35)
         dark = t.startswith("RL")
-        card(s, x, 2.0, cw, 3.05, NAVY if dark else LIGHT_ALT)
+        card(s, x, 2.0, cw, 3.05, HIGHLIGHT if dark else CARD)
         text(s, x + 0.3, 2.3, cw - 0.6, 0.5, t, size=22, bold=True, color=AMBER if dark else INK)
         text(s, x + 0.3, 2.95, cw - 0.6, 2.8, body, size=15, color=ON_DARK if dark else INK)
     footer(s, deck, "7 conditions × 20 seeded scenes × 3 agents = 420 runs, plus 24 PPO policies")
@@ -448,7 +499,7 @@ def build(d):
             ("confidence", "Confidence", f"fresh: {fr['confidence']['false']} in 700 · {fr['confidence']['hands']} hands"),
             ("twin", "Twin", f"fresh: {fr['twin']['false']} in 700 · {fr['twin']['hands']} of 100 hands")]):
         x = 0.6 + i * (cw + 0.4)
-        card(s, x, 1.85, cw, 2.35, LIGHT_ALT)
+        card(s, x, 1.85, cw, 2.35, CARD)
         pill(s, x + (cw - (0.16 + 0.105 * len(name))) / 2, 2.05, name, AGENT[key])
         text(s, x, 2.45, cw, 1.1, f"{ft[key]}", size=66, bold=True, color=AGENT[key], align=PP_ALIGN.CENTER)
         text(s, x + 0.3, 3.6, cw - 0.6, 0.5, f"of 140  ·  {sub}", size=13, color=INK_SOFT, align=PP_ALIGN.CENTER)
@@ -501,9 +552,9 @@ def build(d):
         text(s, 0.9, y + 0.2, 6.3, 0.4, t, size=18, bold=True)
         text(s, 0.9, y + 0.65, 6.3, 0.7, body, size=14, color=ON_DARK_SOFT)
     card(s, 7.9, 1.85, 4.83, 2.0, AMBER)
-    text(s, 8.2, 2.05, 4.3, 0.45, "λ answers “when?”", size=20, bold=True, color=INK)
+    text(s, 8.2, 2.05, 4.3, 0.45, "λ answers “when?”", size=20, bold=True, color=NAVY)
     text(s, 8.2, 2.6, 4.3, 1.2, [[("The best policy says DONE only when ", {}), ("P(correct) > λ / (1 + λ)", {"bold": True}),
-                                  (". λ is the price of a false “done”.", {})]], size=15, color=INK)
+                                  (". λ is the price of a false “done”.", {})]], size=15, color=NAVY)
     card(s, 7.9, 4.05, 4.83, 1.25)
     text(s, 8.2, 4.25, 4.3, 0.4, "The RL twin, and a yardstick", size=18, bold=True)
     text(s, 8.2, 4.68, 4.3, 0.6, "The same PPO with the pixel evidence removed. Both are measured against the best simple threshold.",
@@ -582,7 +633,7 @@ def build(d):
         "rule is only as safe as the situations it trained on; the hand-written verifier never trusts confidence. "
         "Right: with only confidence, absent balls sit inside the region it learned to accept. (About 1 minute.)"))
     header(s, "What PPO learned", "Hue decides, but near-certain confidence lowers the bar")
-    card(s, 0.6, 1.8, 12.13, 4.3)
+    card(s, 0.6, 1.8, 12.13, 4.3, PAPER)
     from PIL import Image
     iw, ih = Image.open(FIG / "rl_policy.png").size
     fw = 4.1 * iw / ih
@@ -634,7 +685,7 @@ def build(d):
         f"the fixed schedule earns {sc['reward'] / sp['oracle']:.0%}. Live in MuJoCo it agrees with the cache on "
         f"{sp['live']} scenes. (About 1 minute.)"))
     header(s, "Part 3 · Sequential RL", "Learning when to stop looking: 0.3 s instead of 2 s")
-    card(s, 0.6, 1.8, 8.1, 3.95)
+    card(s, 0.6, 1.8, 8.1, 3.95, PAPER)
     from PIL import Image
     picture(s, FIG / "stop.png", 0.7, 1.9, w=7.9,
             alt="Left: PPO decides on almost every scene by 0.3 s, the fixed schedule at 2 s. Right: PPO with evidence "
@@ -667,7 +718,7 @@ def build(d):
         "0 of 100 false 'done' means at most 3.6 percent with 95 percent confidence, and verifier against twin is "
         f"p = {d['fisher_twin']} (Fisher's exact test). (About 1 minute.)"))
     header(s, "Theory check · confidence is not a probability", "Chow’s rule (1970) predicts what PPO learned")
-    card(s, 0.6, 1.8, 5.0, 4.45)
+    card(s, 0.6, 1.8, 5.0, 4.45, PAPER)
     picture(s, FIG / "calibration.png", 0.75, 1.88, h=4.3,
             alt="Reliability diagram: the network's peak lies far below the diagonal (overconfident); the logistic models "
                 "lie on it")
@@ -725,7 +776,7 @@ def build(d):
     footer(s, deck, f"CHECK PASS (Part 1)  ·  PART 2 CHECK PASS, live 40/40  ·  PART 3 CHECK: v1 FAIL, v2 PASS, live {sp['live']}")
 
     # 16 -- takeaways -----------------------------------------------------------------
-    s = deck.slide(dark=True, notes=(
+    s = deck.slide(dark=True, big_wave=True, notes=(
         "Three answers to 'when should the robot refuse?': when a second sense disagrees with the network, not when the "
         "network is unsure; when P(correct) is below lambda / (1 + lambda), which RL can learn, but only with the "
         "evidence in its state, enough training, and a simple baseline to catch it when it stalls, as ours did; and "
@@ -736,7 +787,7 @@ def build(d):
               ("2", "When P(correct) < λ / (1 + λ): Chow’s rule. RL learns it, and when to stop looking (0.3 s, not 2 s), given the evidence, a curriculum, and a baseline to catch it when it stalls."),
               ("3", "Between every step of a plan. Without a check, a wrong look became a wrong action 100 times out of 100.")]
     for i, (num, body) in enumerate(points):
-        y = 1.9 + i * 1.45
+        y = 1.75 + i * 1.22
         dot = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(0.6), Inches(y), Inches(0.75), Inches(0.75))
         dot.fill.solid()
         dot.fill.fore_color.rgb = rgb(AMBER)
@@ -749,11 +800,11 @@ def build(d):
         r = p.add_run()
         r.text = num
         r.font.name, r.font.size, r.font.bold = FONT, Pt(24), True
-        r.font.color.rgb = rgb(INK)
+        r.font.color.rgb = rgb(NAVY)
         text(s, 1.65, y - 0.02, 11.0, 1.2, body, size=21)
-    text(s, 0.6, 6.25, 12.1, 0.4, "Next: a decoy ball of the same colour. A colour check verifies colour, not identity.",
+    text(s, 0.6, 5.35, 12.1, 0.4, "Next: a decoy ball of the same colour. A colour check verifies colour, not identity.",
          size=15, color=ON_DARK_SOFT, italic=True)
-    text(s, 0.6, 6.65, 12.1, 0.3, "Some parts of the code and text were written with the help of AI tools. "
+    text(s, 0.6, 5.75, 12.1, 0.3, "Some parts of the code and text were written with the help of AI tools. "
          "We checked, ran and tested everything ourselves.", size=12, color=ON_DARK_SOFT)
     footer(s, deck, "Questions?")
     return deck
@@ -764,6 +815,7 @@ def main() -> int:
         if not f.exists():
             print(f"missing {f}: run `python demo.py --video` and `python demo.py --still` first")
             return 1
+    waves()
     deck = build(data())
     deck.prs.save(OUT)
     print(f"-> {OUT}  ({deck.n} slides, {OUT.stat().st_size / 1e6:.1f} MB)")
