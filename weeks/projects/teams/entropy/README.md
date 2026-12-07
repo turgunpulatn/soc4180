@@ -58,7 +58,7 @@ A re-run never overwrites `results.csv` or `results/`. It writes to `data/` inst
 
 Use the course environment (`uv sync --extra rl` in the course repo), from this folder.
 
-The main experiment (about 4 minutes; prints the table and `CHECK PASS`):
+The main experiment (about 1 minute; prints the table and `CHECK PASS`):
 
 ```powershell
 python project.py --no-viewer
