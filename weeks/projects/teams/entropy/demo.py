@@ -18,7 +18,8 @@ THE FOUR DEMO CLIPS, the same instruction: "look at the yellow ball, then raise 
     clip 3  VERIFIER, ball in view            turns, checks, raises the CORRECT hand
     clip 4  LEARNED AGENT (PPO), ball behind  turns, reads the evidence, REFUSES
 
-INTERACTIVE MODE: type an instruction at the `say>` prompt, or a command:
+INTERACTIVE MODE: type an instruction at the `say>` prompt (the course's own skills work too,
+e.g. "raise the left hand"), or a command:
     :agent verify|twin|confidence|rl     which agent acts (default verify)
     :hide / :show                        put the named ball behind the robot / back in view
     :light 0.3                           multiply every light (1 = normal)
@@ -127,7 +128,8 @@ class Recorder:
         title, sub = AGENT_TEXT[who]
         return dict(who=who, title=title, sub=sub, label=label, words=words, row=row, frames=frames,
                     balls=balls, ann=ann, colour=colour, target=P.NAMES.index(colour), hide=hide, dim=dim,
-                    moved=bool(body.frames), threshold=self.threshold, named=named is not None)
+                    moved=bool(body.frames), threshold=self.threshold, named=named is not None,
+                    looked=any(s[0] == "look" for s in plan))    # False: no ball to look for ("raise the left hand")
 
     def demo(self):
         words = WORDS.format(c=P.NAMES[SEED % 4])
@@ -156,13 +158,17 @@ def decided(clip):
 
 def captions(clip, i, dt):
     r, c, who = clip["row"], clip["colour"], clip["who"]
-    turning = clip["moved"] and i * dt < P.LOOK_SECONDS - 1e-6 and i < len(clip["frames"]) - 1
+    looked = clip.get("looked", True)
+    turning = looked and clip["moved"] and i * dt < P.LOOK_SECONDS - 1e-6 and i < len(clip["frames"]) - 1
     a = clip["ann"][min(i, len(clip["ann"]) - 1)] if turning else decided(clip)
     hand = r["hand"]
     raised = f", raises the {hand.upper()} hand" if hand else ""
     seen = a["seen"] if a["seen"] != "none" else "no ball colour"
     if turning:
         status = f"Turning toward where the network points   (network confidence {a['peak']:.2f})"
+    elif not looked:                                   # no ball in the words: the course's own skills, or nothing
+        status = (f"CHECK: {r['said']}  ->  {'DONE' if r['done'] else 'REFUSE'}" if clip["moved"] else
+                  "No skill for these words  ->  REFUSE before moving")
     elif not clip["moved"]:
         status = "The parser knows no colour word here  ->  REFUSE before moving"
     elif who == "twin":
@@ -182,6 +188,10 @@ def captions(clip, i, dt):
 
     if turning:
         verdict, tone = "", "neutral"
+    elif not looked:
+        verdict, tone = (("DONE: its own check passed", "good") if r["done"] else
+                         ("REFUSED: it has no skill for that", "good") if not clip["moved"] else
+                         ("FAILED: its own check says so", "neutral"))
     elif not clip["moved"]:
         verdict, tone = "REFUSED: it does not know that word", "good"
     elif r["done"] and r["correct"]:
@@ -197,7 +207,9 @@ def captions(clip, i, dt):
 
     side = "left" if clip["balls"][clip["target"]][1] > 0 else "right"     # the robot faces +x; +y is its left
     light = f"   ·   light x {clip['dim']:g}" if clip["dim"] != 1.0 else ""
-    if not clip["named"]:
+    if not looked:
+        truth = f"No ball to look at in these words{light}"
+    elif not clip["named"]:
         truth = f"No ball has that name: the words name no colour the robot was taught{light}"
     elif clip["hide"]:
         truth = f"Simulator truth: the {c} ball is BEHIND the robot (the robot cannot see it){light}"
@@ -206,7 +218,7 @@ def captions(clip, i, dt):
     head = f"{clip['label']}  ·  {clip['title']}" if clip["label"] else clip["title"]
     return dict(head=head, sub=clip["sub"], said=f'"{clip["words"]}"', truth=truth, status=status,
                 verdict=verdict, tone=tone, turning=turning, checked=who != "twin",
-                accepted=bool(r["done"]))
+                accepted=bool(r["done"]), looked=looked)
 
 
 # =============================================================================
@@ -240,7 +252,7 @@ def _markers(scene, clip, i, cap):
     if g is not None:
         mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_SPHERE, np.array([0.24, 0, 0]), clip["balls"][clip["target"]],
                             eye, np.array([1.0, 0.85, 0.1, 0.22], np.float32))
-    if not clip["moved"]:
+    if not clip["moved"] or not cap["looked"]:            # no look: no gaze to draw
         return
     colour = np.array(GREY if cap["turning"] or not cap["checked"] else (GREEN if cap["accepted"] else ORANGE), np.float32)
     end = a["head"] + 1.9 * a["ray"]
@@ -254,9 +266,11 @@ def _markers(scene, clip, i, cap):
 
 
 def eye_picture(clip, i, size=256, cross=(255, 255, 255)):
-    """The robot's 64 x 64 picture, enlarged to size x size, with a cross where the network points."""
+    """The robot's 64 x 64 picture, enlarged to size x size, with a cross where the network points (none if cross is None)."""
     a = clip["ann"][min(i, len(clip["ann"]) - 1)]
     img = np.kron(a["image"], np.ones((size // 64, size // 64, 1), np.uint8))
+    if cross is None:
+        return img
     x, y = int((a["uv"][0] + 1) / 2 * size), int((a["uv"][1] + 1) / 2 * size)
     arm = size // 18
     img[max(0, y - 1):y + 2, max(0, x - arm):x + arm + 1] = cross
@@ -265,6 +279,8 @@ def eye_picture(clip, i, size=256, cross=(255, 255, 255)):
 
 
 def cross_colour(cap):
+    if not cap["looked"]:                                  # nothing was looked for
+        return None
     if cap["turning"] or not cap["checked"]:
         return (255, 255, 255)
     return (40, 220, 120) if cap["accepted"] else (255, 120, 40)
@@ -566,12 +582,13 @@ class Window:
 
 
 def loop(body, clips):
-    """Loop the clips in the live window until it is closed."""
+    """Loop the clips in the live window until it is closed (or after SOC4180_AUTOCLOSE seconds, as the labs do)."""
+    deadline = time.time() + float(os.environ.get("SOC4180_AUTOCLOSE") or 1e12)
     win = Window(Film(body))
     try:
         while True:
             for clip in clips:
-                if win.play(clip) == "quit":
+                if win.play(clip) == "quit" or time.time() > deadline:
                     return 0
     finally:
         win.close()
@@ -623,6 +640,11 @@ def mujoco_loop(body, clips):
     return 0
 
 
+def light_level(arg):
+    """The number after ":light" if it is one in (0, 2], else None ("1.2.3" or "." must not crash the demo)."""
+    return float(arg) if re.fullmatch(r"\d*\.?\d+", arg) and 0 < float(arg) <= 2 else None
+
+
 def interactive(body, rec, who="verify", hide=False, dim=1.0, seed=SEED):
     """Type instructions in the terminal; each one is run by the chosen agent and played in the window."""
     import queue
@@ -672,8 +694,8 @@ def interactive(body, rec, who="verify", hide=False, dim=1.0, seed=SEED):
                     who = arg
                 elif cmd in (":hide", ":show"):
                     hide = cmd == ":hide"
-                elif cmd == ":light" and re.fullmatch(r"[\d.]+", arg) and 0 < float(arg) <= 2:
-                    dim = float(arg)
+                elif cmd == ":light" and light_level(arg) is not None:
+                    dim = light_level(arg)
                 elif cmd == ":seed" and arg.isdigit():
                     seed = int(arg)
                 elif cmd.startswith(":"):

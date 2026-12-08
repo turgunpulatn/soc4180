@@ -48,6 +48,10 @@ class Language(unittest.TestCase):
         plan = P.make_plan("look at the red ball, then raise the left hand")
         self.assertEqual(plan[-1][0], "raise")
 
+    def test_say_uses_the_calibrated_threshold(self):
+        """project.py --say, demo.py and rl.py all use the threshold the report's run calibrated."""
+        self.assertEqual(P.calibrated_threshold(), rl.part1_threshold())
+
 
 class ColourCheck(unittest.TestCase):
     def test_each_ball_colour_is_read(self):
@@ -207,6 +211,14 @@ class Statistics(unittest.TestCase):
         self.assertAlmostEqual(w[0], 2.0, delta=0.2)
         self.assertAlmostEqual(w[1], 0.0, delta=0.15)
 
+    def test_aurc_does_not_depend_on_the_order_of_ties(self):
+        """Equal scores cannot be ranked by the score: the area must be the same in any row order."""
+        import analysis
+        y = np.array([1, 1, 0, 0], float)
+        self.assertAlmostEqual(analysis.aurc(np.ones(4), y)[2], 0.5)
+        self.assertAlmostEqual(analysis.aurc(np.ones(4), y[::-1])[2], 0.5)
+        self.assertAlmostEqual(analysis.aurc(np.array([3.0, 2, 1, 0]), y)[2], (0 + 0 + 1 / 3 + 1 / 2) / 4)
+
 
 class DemoCamera(unittest.TestCase):
     def test_lookat_projects_to_the_centre(self):
@@ -220,6 +232,13 @@ class DemoCamera(unittest.TestCase):
         _, y_low = demo.project_point(np.array(demo.CAMERA["lookat"]), 1280, 720)
         _, y_high = demo.project_point(np.array(demo.CAMERA["lookat"]) + [0, 0, 0.5], 1280, 720)
         self.assertLess(y_high, y_low)
+
+    def test_light_command_never_crashes(self):
+        import demo
+        self.assertEqual(demo.light_level("0.3"), 0.3)
+        self.assertEqual(demo.light_level(".5"), 0.5)
+        for bad in ("1.2.3", ".", "", "5", "0", "-1", "dark"):
+            self.assertIsNone(demo.light_level(bad), bad)
 
 
 class Scenes(unittest.TestCase):
@@ -269,6 +288,21 @@ class Scenes(unittest.TestCase):
         r = rl.rl_scene(self.body, self.eyes, policy, variant, "two_step_absent", 3)
         self.assertEqual((r["done"], r["hand"]), (0, ""))
 
+    def test_course_skill_still_works(self):
+        """'raise the left hand' names no ball: the course's own skill does it and checks the hand height."""
+        r = P.run_scene(self.body, self.eyes, "present", 3, "verify", instruction="raise the left hand")
+        self.assertEqual((r["plan"], r["done"], r["correct"], r["false_done"]), ("raise", 1, 1, 0))
+        self.assertIn("left hand at", r["said"])
+
+    def test_that_side_needs_a_look_first(self):
+        r = P.run_scene(self.body, self.eyes, "present", 3, "verify", instruction="raise the hand on that side")
+        self.assertEqual((r["done"], r["hand"]), (0, ""))
+        self.assertFalse(self.body.frames)                      # refused before moving
+
+    def test_no_skill_is_refused_by_name(self):
+        r = P.run_scene(self.body, self.eyes, "present", 3, "verify", instruction="dance")
+        self.assertEqual((r["done"], r["said"]), (0, 'refused: no skill for "dance"'))
+
 
 class DemoCaptions(unittest.TestCase):
     """demo.py says what really happened: each verdict and its colour, checked against the result row."""
@@ -310,6 +344,17 @@ class DemoCaptions(unittest.TestCase):
         clip = self.rec.clip("verify", "look at the red ball")
         self.assertTrue(self.demo.captions(clip, 0, self.dt)["turning"])
         self.assertEqual(self.demo.captions(clip, 0, self.dt)["verdict"], "")
+
+    def test_course_skill_has_its_own_captions(self):
+        """No ball in the words: no 'turning' caption, no gaze ray or cross, the hand's own check as the verdict."""
+        clip = self.rec.clip("verify", "raise the left hand")
+        self.assertFalse(self.demo.captions(clip, 0, self.dt)["turning"])
+        cap = self.end(clip)
+        self.assertTrue(cap["verdict"].startswith("DONE"), cap["verdict"])
+        self.assertEqual(cap["tone"], "good")
+        self.assertIsNone(self.demo.cross_colour(cap))
+        cap = self.end(self.rec.clip("verify", "dance"))
+        self.assertIn("no skill", cap["verdict"])
 
     def test_the_last_frame_always_shows_the_verdict(self):
         for words in ("look at the red ball", "look at the red ball, then raise the hand on that side"):

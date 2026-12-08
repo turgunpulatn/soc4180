@@ -121,10 +121,11 @@ def policy_figure():
             and float(r["dim"]) == 1.0]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
 
-    def p_done(policy, obs):
+    def done_margin(policy, obs):
+        """P(DONE) minus the likelier of the other two actions: > 0 exactly where the deterministic policy says DONE."""
         with torch.no_grad():
-            dist = policy.policy.get_distribution(torch.as_tensor(obs))
-            return dist.distribution.probs[:, rl.DONE].numpy()
+            p = policy.policy.get_distribution(torch.as_tensor(obs)).distribution.probs.numpy()
+        return p[:, rl.DONE] - np.delete(p, rl.DONE, axis=1).max(1)
 
     # left: the evidence agent over (named hue fraction, peak), other inputs at a centred, lit, first look
     ev = PPO.load(rl.model_path("evidence", 10, 0), device="cpu")
@@ -133,9 +134,9 @@ def policy_figure():
     obs = np.stack([stretched(peak.ravel()), named.ravel(), np.zeros(named.size), np.full(named.size, bright),
                     np.zeros(named.size), np.zeros(named.size)], 1).astype(np.float32)
     ax = axes[0]
-    ax.contourf(named, peak, p_done(ev, obs).reshape(named.shape), levels=[0, 0.5, 1], colors=["#f6f5f2", "#d2efe3"])
-    ax.contour(named, peak, p_done(ev, obs).reshape(named.shape), levels=[0.5], colors=[STYLE["rl_evidence"]["color"]],
-               linewidths=2)
+    margin = done_margin(ev, obs).reshape(named.shape)
+    ax.contourf(named, peak, margin, levels=[-1, 0, 1], colors=["#f6f5f2", "#d2efe3"])
+    ax.contour(named, peak, margin, levels=[0], colors=[STYLE["rl_evidence"]["color"]], linewidths=2)
     for cond, mk, col in (("present", "o", INK), ("absent", "x", "#eb6834")):
         pts = [r for r in test if r["condition"] == cond]
         ax.scatter([float(r["named"]) for r in pts], [float(r["peak"]) for r in pts], marker=mk, s=40, c=col,
@@ -158,7 +159,7 @@ def policy_figure():
             label="ball in view", rwidth=0.85)
     ax.hist([float(r["peak"]) for r in test if r["condition"] == "absent"], bins=bins, histtype="step", lw=2,
             color="#eb6834", label="ball absent")
-    says_done = p_done(co, obs) > 0.5               # where the learned agent says DONE (centred ball, first look)
+    says_done = done_margin(co, obs) > 0            # where the learned agent says DONE (centred ball, first look)
     ymax = ax.get_ylim()[1]
     ax.fill_between(pk, 0, ymax, where=says_done, color="#fbe7b8", alpha=0.7, lw=0, zorder=0,
                     label="learned (lambda 1): DONE here")

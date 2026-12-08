@@ -67,7 +67,7 @@ python project.py --no-viewer
 ```
 
 The demo: type an instruction and the robot does it in a window (press `f` for full screen). Try `look at the scarlet ball`,
-`look at the crimson ball`, then `:hide` and `:agent twin`:
+`look at the crimson ball`, `raise the left hand`, then `:hide` and `:agent twin`:
 
 ```powershell
 python demo.py --interactive

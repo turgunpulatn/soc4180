@@ -245,7 +245,8 @@ Limits:
 - The verifier checks colour, not which object it is, and it trusts the network's angle.
 - In our scenes the ball always starts in view, so Part 3 never learned to search.
 - Our dated first run cannot be reproduced to the last digit on other machines (rendering differs
-  slightly), but the counts and the CHECK are the same.
+  slightly). A few counts move by one to three scenes, mostly the confidence agent's, but the CHECK
+  passes on every machine and the verifier and twin keep 0/20 and 20/20 on absent balls.
 - We started using git in week 13. The prediction dates are written in `proposal.md`.
 
 Next experiments:

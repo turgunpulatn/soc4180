@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import math
 import pathlib
 import sys
@@ -88,7 +89,7 @@ def confidence(peak):
 
     Version 1 gave PPO the raw peak. The useful thresholds sit between 0.9 and 0.99, all squeezed
     into the top tenth of the input, and PPO settled on "always refuse" (reward 0) where a plain
-    threshold earns +0.21 to +0.26 (report section 7.5). This scale spreads that range out.
+    threshold earns +0.21 to +0.26 (report section 7). This scale spreads that range out.
     """
     return -math.log10(max(1.0 - float(peak), 1e-4)) / 4
 
@@ -238,12 +239,13 @@ def decide(policy, ep, variant, obs=None):
     return "REFUSE", EXTRA_LOOKS, ep[EXTRA_LOOKS]
 
 
+@functools.lru_cache(maxsize=None)
 def part1_threshold():
     """The confidence agent's peak threshold, as Part 1 calibrated it (results.csv's calibration row)."""
-    for r in P.read_csv(P.RESULTS_CSV):
-        if r["condition"] == "calibration":
-            return float(r["peak"])
-    raise SystemExit("results.csv has no calibration row: run project.py first")
+    t = P.calibrated_threshold()
+    if t is None:
+        raise SystemExit("results.csv has no calibration row: run project.py first")
+    return t
 
 
 def rule(name, r, threshold):

@@ -780,7 +780,7 @@ def build(d):
     card(s, 0.6, 1.75, 8.0, 4.95)
     line_chart(s, 0.75, 1.85, 7.7, 4.75, "Every confidence threshold (20 present, 20 absent scenes)",
                [f"{float(r['threshold']):.1f}" for r in sw],
-               [("present balls accepted", [int(r["present_kept"]) for r in sw], AGENT["verify"], False),
+               [("present balls with a peak above it", [int(r["present_kept"]) for r in sw], AGENT["verify"], False),
                 ("absent balls with a peak above it", [int(r["absent_peak_above"]) for r in sw], AGENT["twin"], True),
                 ("absent: confidence agent says done", [int(r["absent_said_done"]) for r in sw], AGENT["confidence"], False)])
     text(s, 9.0, 1.95, 3.75, 4.7, [
@@ -1121,21 +1121,29 @@ def requirements(s, at, failed):
         pill(s, x + cw - pw - 0.2, y + (rh - 0.34) / 2, where, HIGHLIGHT, w=pw, color=AMBER, size=11)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="build the slides")
+    ap.add_argument("--out", default=str(OUT), help=f"where to write the deck (default: ../{OUT.name})")
+    out = pathlib.Path(ap.parse_args(argv).out)
+    out.parent.mkdir(parents=True, exist_ok=True)
     for f in (VIDEO, POSTER):
         if not f.exists():
             print(f"missing {f}: run `python demo.py --video` and `python demo.py --still` first")
             return 1
     waves()
     deck = build(data())
-    out = OUT
-    try:
-        deck.prs.save(out)
-    except PermissionError:          # the deck is open in PowerPoint: write the new one next to it
-        out = OUT.with_name(OUT.stem + " (new).pptx")
-        deck.prs.save(out)
-        print(f"{OUT.name} is open in another program, so the new deck was written to {out.name}")
-    print(f"-> {out}  ({deck.n} slides, {out.stat().st_size / 1e6:.1f} MB)")
+    for path in (out, out.with_name(out.stem + " (new).pptx")):
+        try:
+            deck.prs.save(path)
+            break
+        except PermissionError:          # the deck is open in PowerPoint: try the name next to it
+            print(f"{path.name} is open in another program")
+    else:
+        print("both are open in PowerPoint: close them, or pass --out <another file>")
+        return 1
+    print(f"-> {path}  ({deck.n} slides, {path.stat().st_size / 1e6:.1f} MB)")
     return 0
 
 

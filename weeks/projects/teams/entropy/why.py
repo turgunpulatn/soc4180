@@ -1,6 +1,8 @@
 """P12, the "why" runs: the explanations in report.md section 6, each tested.
 
     python why.py                              # ~1 min -> data/rerun_why.csv (results/part1/why.csv is the report's run)
+    python why.py --pixels                     # the colour tests pixel by pixel -> data/rerun_why_pixels.csv
+    python why.py --turn                       # version 1's turn against ours   -> data/rerun_why_turn.csv
 
 H1. Version 1's verifier refused balls that were really there because its colour test
     (week 11's: RGB distance <= 0.25 from the ball's colour, Eyes.colour_at) misreads the
@@ -98,13 +100,14 @@ def ball_geoms(model):
     return out
 
 
-def pixels(body, eyes, seeds=range(1, 21)):
+def pixels(body, eyes, seeds=range(1, 21), out=P.DATA / "rerun_why_pixels.csv"):
     """The colour tests pixel by pixel, on the first picture of each scene, normal and half light.
 
     MuJoCo's segmentation picture says which object every pixel shows, so each ball's pixels are
     known exactly. For each, does the hue test (project.py) and the RGB test (week 11: nearest
     reference within 0.25) read the ball's own colour? And how near does any pixel that is NOT a
-    ball (floor, sky, robot) come to a ball's hue? -> results/part1/why_pixels.csv
+    ball (floor, sky, robot) come to a ball's hue? -> data/rerun_why_pixels.csv
+    (results/part1/why_pixels.csv is the report's run, kept as it is)
     """
     import mujoco
     from soc4180 import vision
@@ -158,7 +161,7 @@ def pixels(body, eyes, seeds=range(1, 21)):
                   hue_reads_own_colour_of_gated=(f"floor, sky and robot: {nearest_gated[dim]:.3f}" if nearest_gated[dim] < 9
                                                  else "floor, sky and robot: no pixel passes the gate"))
              for dim, d in nearest_other.items()]
-    out = P.PART1 / "why_pixels.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     print("Pixels (first picture, seeds 1-20): the share of each ball's pixels read as its own colour")
@@ -169,10 +172,11 @@ def pixels(body, eyes, seeds=range(1, 21)):
     print(f"-> {out}")
 
 
-def turn_trace(body, eyes, seeds=(3, 16)):
+def turn_trace(body, eyes, seeds=(3, 16), out=P.DATA / "rerun_why_turn.csv"):
     """Version 1's turn (gain 0.8, one jump per 0.1 s, no deadband) against project.py's, waist every 0.1 s.
 
-    -> results/part1/why_turn.csv. Reversals = changes of direction of more than 0.5 deg after the first 0.5 s.
+    -> data/rerun_why_turn.csv (results/part1/why_turn.csv is the report's run, kept as it is).
+    Reversals = changes of direction of more than 0.5 deg after the first 0.5 s.
     """
     rows = []
     w = body.act("waist_yaw")
@@ -193,7 +197,7 @@ def turn_trace(body, eyes, seeds=(3, 16)):
                 rows.append(dict(seed=seed, colour=colour, version=version, t=round(0.1 * (step + 1), 1),
                                  ball_azimuth_deg=round(math.degrees(balls[colour][0]), 1),
                                  waist_deg=round(math.degrees(body.data.qpos[q]), 2)))
-    out = P.PART1 / "why_turn.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as fh:
         wr = csv.DictWriter(fh, fieldnames=list(rows[0])); wr.writeheader(); wr.writerows(rows)
     print("Turn traces: version 1 (gain 0.8, jumps) vs version 2 (gain 0.5, smooth, deadband)")

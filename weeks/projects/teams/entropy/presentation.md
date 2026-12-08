@@ -9,9 +9,9 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
 
 ## Before the day
 
-1. On the presenting laptop, run `python reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe` (README, *Run it*)
+1. On the presenting laptop, run `python reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe` (README, *How to run*)
    and check that it ends with `ALL GOOD`: the tests, `CHECK PASS`, `PART 2 CHECK PASS`, `PART 3 CHECK (a-c) PASS`, live 40/40 twice.
-   If a count differs by one from the slides, that is another machine (report section 2c), not an
+   If a count differs by one from the slides, that is another machine (report sections 4 and 10), not an
    error: judge by the margins (0 vs 20).
 2. Rehearse the demo. First `python demo.py --mujoco`: the four clips in MuJoCo's own viewer
    (about 10 s to compute; the captions are in the corners, orbit with the mouse). Then
@@ -106,6 +106,10 @@ Slide 2 is a map: every course requirement and the slide that shows it.
   *parser* (no colour word it knows) before the network is asked. The twin only removes the
   check *after* the turn. "scarlet" works because we taught it as a synonym; the network
   itself never saw it.
+- **"Can it do anything else?"** The course's own skills still work, with their own check: type
+  `raise the left hand` in `demo.py --interactive` and it is DONE only if the hand is above 1.2 m.
+  "Raise the hand on that side" alone is refused (no ball found yet), and so is anything it has no
+  skill for, like "dance", before it moves.
 - **"You changed the code after the first run. Isn't that cheating?"** The CHECK rule and the
   predictions were not changed, both versions are reported, and version 1's files are in `results/old_versions/part1_v1/`.
   The fixes came from measurements (waist trace, pixel colours, light list), and both versions

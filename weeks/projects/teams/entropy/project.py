@@ -312,8 +312,11 @@ def run_scene(body, eyes, condition, seed, who, threshold=0.0, instruction=None,
     replaces project.look's verdict with another agent's (rl.py's learned one) and must return
     (ok, message, info); its info["looks"], if any, goes into the row as "looks". `dim` overrides
     the condition's light level (demo.py's interactive mode).
+
+    Besides look and raise_side, a plan may use the course agent's own skills as they are (raise the
+    left/right hand, raise both, lower); anything else ("dance", "find ...") is refused.
     """
-    from soc4180 import vision
+    from soc4180 import agent, vision
 
     spec = CONDITIONS[condition]
     target = spec.get("colour") or NAMES[seed % 4]
@@ -324,15 +327,21 @@ def run_scene(body, eyes, condition, seed, who, threshold=0.0, instruction=None,
     judge = look_fn or (lambda b, e, w: look(b, e, w, who, threshold))
     with lights(body.model, spec.get("dim", 1.0) if dim is None else dim):   # every light, the viewer's headlight included
         plan = make_plan(words)
-        done, said, info, hand = True, "", {}, ""
+        done, said, info, hand, found = True, "", {}, "", False
         for step in plan:
             if step[0] == "look":
                 ok, said, info = judge(body, eyes, step[1])
+                found = ok
+            elif step[0] == "raise_side" and not found:      # "that side" means nothing before a look found the ball
+                ok, said = False, "refused: \"that side\" needs a ball found first (look at a ball, then ...)"
             elif step[0] == "raise_side":
                 ok, msg, hand = raise_side(body, eyes)
                 said += f"; raised {msg}"
-            else:
-                ok, said = False, f"refused: no skill for {step}"
+            elif step[0] in ("raise", "raise_both", "lower"):   # the course agent's own skills, unchanged
+                r = agent.SKILLS[step[0]](body, eyes, *step[1:])
+                ok, said = r.ok, f"{said}; {r.message}" if said else r.message
+            else:                                          # "search" and words with no skill at all
+                ok, said = False, f"refused: no skill for \"{step[-1]}\""
             if not ok:
                 done = False
                 break
@@ -343,7 +352,10 @@ def run_scene(body, eyes, condition, seed, who, threshold=0.0, instruction=None,
     in_view = not spec.get("hide")
     right_side = "left" if balls[target][0] > 0 else "right"
     two_step = any(s[0] == "raise_side" for s in plan)
-    correct = done and in_view and abs(true_err) <= CENTRED_DEG and (not two_step or hand == right_side)
+    if any(s[0] == "look" for s in plan):
+        correct = done and in_view and abs(true_err) <= CENTRED_DEG and (not two_step or hand == right_side)
+    else:                                                  # no ball in the words: the skill's own check is the task
+        correct = done
     row = {
         "condition": condition, "seed": seed, "agent": who, "instruction": words,
         "plan": " | ".join(s[0] for s in plan), "done": int(done), "correct": int(correct),
@@ -363,6 +375,15 @@ def calibrate(body, eyes, seeds):
     peaks = sorted((run_scene(body, eyes, "present", s, "twin")["peak"] for s in seeds), reverse=True)
     keep = int(math.ceil(0.9 * len(peaks)))
     return peaks[keep - 1]
+
+
+def calibrated_threshold():
+    """The threshold the report's run calibrated (results.csv's calibration row), or None if there is none."""
+    if RESULTS_CSV.exists():
+        for r in read_csv(RESULTS_CSV):
+            if r["condition"] == "calibration":
+                return float(r["peak"])
+    return None
 
 
 # =============================================================================
@@ -403,12 +424,15 @@ def main(argv=None) -> int:
     eyes = agent.Eyes(body, CHECKPOINT)
     print(f"QUESTION   {QUESTION}\nPREDICTION {PREDICTION}\n")
 
-    if args.say:
+    if args.say:                       # the confidence agent with the experiment's own threshold
+        threshold = calibrated_threshold()
+        if threshold is None:
+            threshold = calibrate(body, eyes, range(101, 121))
         for who in AGENTS:
-            r = run_scene(body, eyes, "present", 0, who, threshold=0.5, instruction=args.say)
+            r = run_scene(body, eyes, "present", 0, who, threshold=threshold, instruction=args.say)
             print(f"{who:>10}: plan [{r['plan']}]  done={r['done']}  correct={r['correct']}  "
                   f"true error {r['true_err_deg']:+.1f} deg  -- {r['said']}")
-        return replay(body, eyes, [("verify", "present", 0, args.say)], args, 0.5)
+        return replay(body, eyes, [("verify", "present", 0, args.say)], args, threshold)
 
     if args.demo_only:                 # the demo uses only verify and twin: no calibration needed
         return replay(body, eyes, demo_runs(args.demo_seed), args, 0.0)

@@ -64,7 +64,7 @@ def main() -> int:
     a1.legend()
     a1.set_title("Confidence on present and absent balls")
     t = [float(s["threshold"]) for s in sweep]
-    a2.plot(t, [int(s["present_kept"]) for s in sweep], "o-", color="#2a7ab9", label="present balls accepted")
+    a2.plot(t, [int(s["present_kept"]) for s in sweep], "o-", color="#2a7ab9", label="present balls with peak above")
     a2.plot(t, [int(s["absent_peak_above"]) for s in sweep], "s--", color="#d1495b",
             label="absent balls with peak above")
     a2.plot(t, [int(s["absent_said_done"]) for s in sweep], "^-", color="#e0a030",

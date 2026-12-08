@@ -8,7 +8,7 @@
 2. CALIBRATION. Is HeatNet's peak a probability of being right? A reliability table and the expected
    calibration error (ECE), against a logistic model fitted on the TRAINING scenes from what the robot senses.
 3. CHOW'S RULE (Chow, 1970, the optimal reject rule). With a calibrated p = P(correct | what it sees), the
-   best policy says DONE exactly when p > lambda / (1 + lambda): the refusal rule of report section 7.1, which
+   best policy says DONE exactly when p > lambda / (1 + lambda): the refusal rule of report section 7, which
    PPO had to discover. We apply it with the logistic model and compare it with PPO on the fresh scenes.
 4. RISK-COVERAGE (selective prediction, Geifman & El-Yaniv 2017). Accept scenes from the most to the least
    trusted: how many wrong "done"s at each coverage? One curve per trust score; the area under it (AURC,
@@ -159,9 +159,18 @@ def reliability(p, y, bins=10):
 
 
 def aurc(score, y):
-    """Risk-coverage: accept the most trusted first. -> coverage, risk (fraction wrong among accepted), area."""
+    """Risk-coverage: accept the most trusted first. -> coverage, risk (fraction wrong among accepted), area.
+
+    Scenes with the same score cannot be ordered by it (the hue fraction takes only 26 values), so
+    inside each tie every scene counts as the tie's average: the curve expected for a random order,
+    not one that depends on the order of the rows in the file.
+    """
     order = np.argsort(-score, kind="stable")
-    wrong = 1 - y[order]
+    s, wrong = np.asarray(score)[order], 1.0 - np.asarray(y, float)[order]
+    starts = np.flatnonzero(np.r_[True, s[1:] != s[:-1]])          # where each group of equal scores begins
+    sums = np.add.reduceat(wrong, starts)
+    sizes = np.diff(np.r_[starts, len(s)])
+    wrong = np.repeat(sums / sizes, sizes)
     k = np.arange(1, len(y) + 1)
     risk = np.cumsum(wrong) / k
     return k / len(y), risk, float(risk.mean())

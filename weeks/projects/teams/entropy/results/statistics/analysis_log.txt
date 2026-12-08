@@ -60,7 +60,7 @@
 
 4. RISK-COVERAGE on the same held-out scenes: AURC (mean fraction wrong among accepted; lower is better)
    HeatNet peak                             AURC 0.269   excess over a perfect score (E-AURC) 0.055
-   hue fraction (the verifier's evidence)   AURC 0.232   excess over a perfect score (E-AURC) 0.018
+   hue fraction (the verifier's evidence)   AURC 0.236   excess over a perfect score (E-AURC) 0.022
    logistic, confidence only                AURC 0.262   excess over a perfect score (E-AURC) 0.048
    logistic, pixel evidence                 AURC 0.230   excess over a perfect score (E-AURC) 0.016
    (a perfect score, which accepts every correct scene first: AURC 0.214; accepting every scene: 0.577 wrong)
