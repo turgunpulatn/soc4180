@@ -3,9 +3,10 @@
     python demo.py                    # the four demo clips, looping in a window (space: pause, n: next, f: full screen, q: quit)
     python demo.py --interactive      # type ANY instruction; the robot acts it out, captioned, live
     python demo.py --say "look at the scarlet ball" --agent twin --hide      # one instruction, looping
-    python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse)
+    python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse; Tab: menus)
     python demo.py --video            # -> data/demo.mp4, the video in slide 6 (then: python tools/make_slides.py)
-    python demo.py --still            # -> data/demo_still.png (the video's cover) and results/figures/scene_wide.png
+    python demo.py --still            # -> data/demo_still.png (the video's cover) and the slides' pictures:
+                                      #    results/figures/scene_wide.png, demo_verifier.png, demo_twin.png
 
 The live window shows exactly the frames the video is made of: the same camera, markers,
 captions and the robot's own view, rendered as the clip plays.
@@ -40,6 +41,7 @@ from __future__ import annotations
 import argparse
 import functools
 import math
+import os
 import pathlib
 import re
 import sys
@@ -578,23 +580,30 @@ def loop(body, clips):
 def mujoco_loop(body, clips):
     """MuJoCo's own viewer: orbit and zoom with the mouse. Captions as viewer text (ASCII only), no inset.
 
-    For the talk prefer the live window (the default): MuJoCo's menus crowd the picture and its
-    image overlay is placed without the side panels in mind, so it covers the captions.
+    The menus start hidden (Tab and Shift+Tab show them) and the camera starts where the video's
+    camera is, so the viewer shows the same picture as the live window, without the robot's own view.
+    SOC4180_AUTOCLOSE (seconds) closes it automatically, as the course's labs do.
     """
     import mujoco
-    import soc4180
+    import mujoco.viewer
 
     m = stage_model(body)
     d = mujoco.MjData(m)
     dt = 17 * m.opt.timestep
-    with soc4180.launch_viewer(m, d, passive=True) as viewer:
+    deadline = time.time() + float(os.environ.get("SOC4180_AUTOCLOSE") or 1e12)
+    ascii_ = lambda s: s.replace("·", "|").encode("ascii", "replace").decode()  # noqa: E731  (viewer text, console)
+    with mujoco.viewer.launch_passive(m, d, show_left_ui=False, show_right_ui=False) as viewer:
+        with viewer.lock():
+            viewer.cam.lookat[:] = CAMERA["lookat"]
+            viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = (
+                CAMERA["distance"], CAMERA["azimuth"], CAMERA["elevation"])
         while viewer.is_running():
             for clip in clips:
                 end = captions(clip, len(clip["frames"]) - 1, dt)
-                print(f"\n{end['head']}: {clip['words']}\n   {end['status']}\n   >>> {end['verdict']}")
+                print(ascii_(f"\n{end['head']}: {clip['words']}\n   {end['status']}\n   >>> {end['verdict']}"))
                 with P.lights(m, clip["dim"]):
                     for i in range(len(clip["frames"]) + int(HOLD_SECONDS / dt)):
-                        if not viewer.is_running():
+                        if not viewer.is_running() or time.time() > deadline:
                             return 0
                         t0 = time.time()
                         d.qpos[:] = clip["frames"][min(i, len(clip["frames"]) - 1)]
@@ -604,7 +613,6 @@ def mujoco_loop(body, clips):
                         with viewer.lock():
                             viewer.user_scn.ngeom = 0
                             add_geoms(viewer.user_scn, clip, i, cap)
-                        ascii_ = lambda s: s.replace("·", "|").encode("ascii", "replace").decode()  # noqa: E731
                         viewer.set_texts([
                             (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT,
                              ascii_(f"{cap['head']}\n{cap['said']}"), None),
@@ -710,6 +718,9 @@ def video(body, clips, still=False):
         path.parent.mkdir(exist_ok=True)
         Image.fromarray(film.frame(clips[1], len(clips[1]["frames"]) + 10)).save(path)
         print(f"-> {path}")
+        for clip, name in ((clips[0], "demo_verifier.png"), (clips[1], "demo_twin.png")):   # the twin, in one picture
+            Image.fromarray(film.frame(clip, len(clip["frames"]) + 10)).save(P.FIGURES / name)
+            print(f"-> {P.FIGURES / name}")
         body.reset()
         scene_picture(body, P.FIGURES / "scene_wide.png")
         return 0
@@ -736,7 +747,7 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=SEED, help="the arrangement of the balls (--say, --interactive)")
     ap.add_argument("--mujoco", action="store_true", help="MuJoCo's own viewer (orbit with the mouse) instead of the window")
     ap.add_argument("--video", action="store_true", help="write data/demo.mp4 (the video in slide 6)")
-    ap.add_argument("--still", action="store_true", help="write one captioned frame to data/demo_still.png")
+    ap.add_argument("--still", action="store_true", help="write the video's cover (data/demo_still.png) and the slides' pictures")
     args = ap.parse_args(argv)
     import torch
     from soc4180 import agent

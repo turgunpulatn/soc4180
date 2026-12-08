@@ -13,15 +13,16 @@ to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop 
    and check that it ends with `ALL GOOD`: the tests, `CHECK PASS`, `PART 2 CHECK PASS`, `PART 3 CHECK (a-c) PASS`, live 40/40 twice.
    If a count differs by one from the slides, that is another machine (report section 2c), not an
    error: judge by the margins (0 vs 20).
-2. Rehearse the demo: `python demo.py` (about 10 s to compute, then four captioned clips loop in
-   the viewer). Drag the window next to the slides. Then rehearse `python demo.py --interactive`
-   with the instructions under slide 6 below.
+2. Rehearse the demo. First `python demo.py --mujoco`: the four clips in MuJoCo's own viewer
+   (about 10 s to compute; the captions are in the corners, orbit with the mouse). Then
+   `python demo.py`: the same clips in a captioned window, with the robot's own view in the corner.
+   Then `python demo.py --interactive` with the instructions under slide 6 below.
+   `python project.py --demo-only` is the course template's own replay, if someone asks for it.
 3. The fallback is already made: the demo video is inside slide 6 (click it to play it). Say it is a recording if you use it.
-4. Fill in the member names on slide 1, in `proposal.md` and in `report.md`. Decide who presents
-   which slides: everyone should present something, and everyone should be able to explain
-   the code they wrote ("coding for all").
+4. Decide who presents which slides: everyone should present something, and everyone should be
+   able to explain the code they wrote ("coding for all"; README, *Who did what*).
 
-## Slide by slide (15 slides in about 10 minutes, then 3 backup slides)
+## Slide by slide (15 slides in about 10 minutes, then 4 backup slides)
 
 The order follows the course's presentation template: question and prediction, setup and twin,
 live demo, table and CHECK, why, then the RL parts, the scorecard, and what surprised us.
@@ -31,22 +32,23 @@ Slide 2 is a map: every course requirement and the slide that shows it.
 | --- | --- | --- |
 | 0-0.5 | **1. Title** | The team. The G1 in MuJoCo, four balls, spoken instructions. Our question in one line: when should it say “I can’t”? |
 | 0.5 | **2. Course requirements** | Five seconds: “this slide maps each requirement to its slide.” It is there for reading, not for talking. |
-| 0.5-1.5 | **3. Question and prediction** | Read the question as written in the proposal, then the six predictions with their numbers. They were dated 2026-11-27, *before* the first run, together with the CHECK rule. Parts 2 and 3 have their own dated predictions. |
-| 1.5-2.25 | **4. Setup and the twin** | Parse -> HeatNet -> turn -> **check** -> act. The twin is the same agent with **one change**: the check is removed. Same scenes, seeds and movement, so the check is the only cause of a difference. |
+| 0.5-1.5 | **3. Question and prediction** | Read the question as written in the proposal, then the six predictions with their numbers and the reason we gave for each. They were dated 2026-11-27, *before* the first run, together with the CHECK rule. Parts 2 and 3 have their own dated predictions. |
+| 1.5-2.25 | **4. Setup and the twin** | Parse -> HeatNet -> turn -> **check** -> act. The twin is the same agent with **one change**: the check is removed. Same scenes, seeds and movement, so the check is the only cause of a difference. The two pictures are one scene at the same moment: the verifier refuses, the twin raises a hand for nothing. |
 | 2.25-2.75 | **5. What we added** | “scarlet” (taught) and “crimson” (not taught); the skill “raise the hand on that side”; the hue check; the RL learner. Below: the course code we started from, and the licences. |
-| 2.75-4.25 | **6. Live demo** (`python demo.py`) | Run it live. Point at the **gaze ray** and the **robot's own view**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If the live demo fails, click the video in the slide and **say it is a recording**. If there is time: `python demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
+| 2.75-4.25 | **6. Live demo** (`python demo.py --mujoco`) | Run it live in MuJoCo's viewer; if there is time, show `python demo.py` too, which adds the **robot's own view**. Point at the **gaze ray**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If the live demo fails, click the video in the slide and **say it is a recording**. If there is time: `python demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
 | 4.25-5.25 | **7. Table and CHECK line** | The table is `results.csv`. Read the absent row: twin 20 of 20, verifier 0. Two-step, ball absent: the twin raised a hand 20 times, the verifier never. False “done” over 140 scenes: 0 / 12 / 44; on 700 fresh scenes, code frozen: 1 / 73 / 208. Then the CHECK line exactly as `project.py` prints it: **CHECK PASS**, with the rule from the proposal. |
 | 5.25-6 | **8. Why** | Two explanations, each tested by a run (`why.py`). The twin fails because the network always answers: absent balls reach a peak of 1.00 on the first picture. The verifier works because it asks a second sense: in dim light the RGB test says “done” 0/20, the hue test 18/20. That is also why prediction 6 failed. |
 | 6-6.25 | **9. The confidence trap** | Could a confidence threshold replace the check? No threshold separates present from absent balls (0.94 after the turn, 1.00 before it). |
 | 6.25-6.75 | **10. Part 2: RL** | State, actions DONE / REFUSE / LOOK, reward +1 / -lambda. The best policy refuses when P(correct) < lambda / (1 + lambda): lambda is the *price* of a false “done”. Both agents are measured against the best simple threshold. |
 | 6.75-7.25 | **11. Version 1 failed** | Say it plainly: our first PPO stopped at “always refuse”; a simple threshold earns more. We found it by comparing with that baseline. Diagnosis: the useful thresholds were squeezed into the top tenth of the input, and training was too short. Fix: a stretched scale and 120k steps. Version 1 is kept. |
 | 7.25-7.75 | **12. Version 2 results** | With evidence, PPO = verifier at every lambda: 19/20 and 0 false; **99/100 and 0 on fresh scenes**. With confidence only, safety has a price: the best threshold at lambda 10 keeps only **45/100** real balls. |
-| 7.75-8.5 | **13. Part 3: when to stop looking** | The robot now decides **every 0.1 s, from the first picture**. Version 1 failed again (21/24 learned “refuse on the first picture”); a **curriculum** over lambda fixed it. PPO decides in **0.29 s instead of 2 s**, 98/100 and 1 false on fresh scenes, **87 % of the oracle's reward** (schedule: 20 %). Live 40/40. |
+| 7.75-8.5 | **13. Part 3: when to stop looking** | The robot now decides **every 0.1 s, from the first picture**. Version 1 failed again (21/24 learned “refuse on the first picture”); a **curriculum** over lambda fixed it. PPO decides in **0.29 s instead of 2 s**, 98/100 and 0 false “done” on absent balls on fresh scenes, **87 % of the oracle's reward** (schedule: 20 %). Live 40/40. |
 | 8.5-9.25 | **14. Scorecard** | 10 of 15 held, 4 failed, 1 unclear. Name the failures (3, 6, R3, S3) and why R2 is unclear. Part 3 was scored on version 2, after a dated addendum. |
-| 9.25-10 | **15. What surprised us, and next** | Our answer: refuse when a second sense disagrees with the network. What surprised us: dim light did not break the check, the threshold was less bad than we said, PPO never looked again, and both first PPO versions refused everything. Next: a decoy ball of the same colour, balls that start out of view. Then questions. |
-| backup | **16. What PPO learned** | For questions: hue decides, but at confidence 0.999 PPO needs no matching pixel, a **blind spot** it learned because absent balls never reached 0.99 in training. |
-| backup | **17. Light sweep** | For questions: 0 false “done” at every light level for the verifier, PPO with evidence and the lambda-10 threshold; not for Part 1's looser confidence agent (up to 8/20). |
-| backup | **18. Theory check** | For questions: the network's confidence is not a probability (ECE 0.19). Calibrate it and apply **Chow's rule (1970)**: it reproduces PPO with evidence. 0/100 means at most 3.6 % (95 % CI); verifier vs twin p = 2e-59. |
+| 9.25-10 | **15. What surprised us, and next** | Our answer: refuse when a second sense disagrees with the network. What surprised us: dim light did not break the check, the threshold was less bad than we said, PPO never looked again, and both first PPO versions refused everything. Next, each with our prediction: a decoy ball of the same colour (the verifier will say a wrong “done”: it checks colour, not which ball), and balls that start out of view (Part 3's agent will refuse them at once, without turning). Then questions. |
+| backup | **16. The twin and the runs** | For the two questions the course says to expect, "what was the twin?" and "how many runs?": one row per claim, the one thing that changes against its twin, and the runs behind it. |
+| backup | **17. What PPO learned** | For questions: hue decides, but at confidence 0.999 PPO needs no matching pixel, a **blind spot** it learned because absent balls never reached 0.99 in training. |
+| backup | **18. Light sweep** | For questions: 0 false “done” at every light level for the verifier, PPO with evidence and the lambda-10 threshold; not for Part 1's looser confidence agent (up to 8/20). |
+| backup | **19. Theory check** | For questions: the network's confidence is not a probability (ECE 0.19). Calibrate it and apply **Chow's rule (1970)**: it reproduces PPO with evidence. 0/100 means at most 3.6 % (95 % CI); verifier vs twin p = 2e-59. |
 
 ## What you must understand before presenting
 
@@ -92,9 +94,11 @@ Slide 2 is a map: every course requirement and the slide that shows it.
 
 - **"What was the twin?"** The same agent, scenes, seeds and movement, with only the
   verification step removed. Because MuJoCo is deterministic and the check runs after the turn,
-  the movement is identical, so the verification is the only cause of the difference.
+  the movement is identical, so the verification is the only cause of the difference. Backup
+  slide 16 names the twin for every other claim too.
 - **"How many runs?"** 20 seeded scenes per condition per agent, 420 runs in all (plus 20
-  calibration scenes on different seeds for the confidence threshold).
+  calibration scenes on different seeds for the confidence threshold), and 700 more per agent on
+  fresh scenes. Backup slide 16 has the count behind every claim.
 - **"Why 0.663 for the confidence agent?"** Calibrated on held-out scenes (seeds 101-120) as
   the highest threshold keeping 18/20 present balls, then frozen before the test seeds 1-20.
   Choosing it on the test scenes would be cheating.

@@ -23,7 +23,7 @@ entropy/
 ├── report.md          the report
 ├── P12_report.pdf     the same report as a designed PDF (made by tools/make_report_pdf.py)
 ├── presentation.md    the talk, minute by minute, and questions to expect
-├── P12_presentation.pptx   the slides (15 + 3 backup, the demo video inside); made by tools/make_slides.py
+├── P12_presentation.pptx   the slides (15 + 4 backup, the demo video inside); made by tools/make_slides.py
 ├── results.csv        Part 1 results, one row per scene and agent
 │
 ├── project.py         Part 1: the experiment, the twin and the CHECK  (run this for the check-in)
@@ -73,10 +73,17 @@ The demo: type an instruction and the robot does it in a window (press `f` for f
 python demo.py --interactive
 ```
 
-The same demo in MuJoCo's own viewer:
+The demo clips in MuJoCo's own viewer (what we show first in the talk):
 
 ```powershell
 python demo.py --mujoco
+```
+
+The course template's replay in MuJoCo's viewer, the two-step instruction: ball behind the robot,
+the verifier stops and the twin raises a hand; then ball in view, the verifier raises the correct hand:
+
+```powershell
+python project.py --demo-only
 ```
 
 One instruction with each part's agent:
@@ -113,7 +120,7 @@ Retraining from scratch: `python rl.py` (about 25 min) and `python stop.py` (abo
 | Prediction before the run | `proposal.md`, dated 2026-11-27 (Part 2: 11-28, Part 3: 12-04) |
 | The CHECK | the last line of `python project.py --no-viewer` |
 | Every number from a CSV | `results.csv` and `results/` |
-| Presentation + demo | `presentation.md`, `demo.py`, the video in slide 6 as a backup; slide 2 of the deck maps every requirement to its slide |
+| Presentation + demo | `presentation.md`; the demo runs live in MuJoCo's viewer (`demo.py --mujoco`), the video in slide 6 is the backup; slide 2 of the deck maps every requirement to its slide |
 
 ## Who did what
 

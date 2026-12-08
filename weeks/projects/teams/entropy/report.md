@@ -53,7 +53,8 @@ the middle.
 **Code we used:** `project.py` is built on week 11's `lab.py` and the course package `soc4180`.
 Libraries (all from the course `uv.lock`): MuJoCo (Apache-2.0), Stable-Baselines3 and Gymnasium
 (MIT), PyTorch (BSD), NumPy (BSD), Matplotlib, imageio (BSD). The G1 model is the course's
-(`vendor/ubrain/g1_body`, Apache-2.0). We also used python-pptx (MIT) to build the slides only.
+(`vendor/ubrain/g1_body`, Apache-2.0). Only for the documents, not for any result: python-pptx (MIT)
+builds the slides and Python-Markdown (BSD) the PDF of this report.
 
 **Mistakes we fixed along the way.** After the first full run we found three problems and fixed them
 without changing the predictions or the check rule. Version 1 is kept in `results/old_versions/part1_v1/`.
@@ -202,7 +203,7 @@ pays off. We wrote this change into the proposal before running it.
 
 **Version 2 results** (lambda 10, `results/part3/stop_log.txt`):
 
-| agent | test: correct, wrong "done" (of 20) | new scenes (of 100) | time to decide | share of oracle reward |
+| agent | test: correct (of 20 in view), wrong "done" (of 20 absent) | new scenes (of 100 + 100) | time to decide | share of oracle reward |
 | --- | --- | --- | --- | --- |
 | oracle | 20, 0 | 100, 0 | 0.26 s | 100 % |
 | verifier, fixed 2 s | 19, 0 | 99, 0 | 2.00 s | 20 % |
@@ -251,6 +252,8 @@ Next experiments:
 1. **A decoy ball** of the same colour in view while the named one is hidden. Prediction: the verifier
    says "done" wrongly, so it would need a second check (size or position).
 2. **Balls that start out of view**, so the stopping agent has to learn to search before refusing.
+   Prediction: Part 3's agent refuses every one of them on the first picture, without turning, because it
+   only ever saw balls that start in view and never learned to search.
 
 ## Appendix: reproduce
 

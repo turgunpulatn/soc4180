@@ -1,4 +1,4 @@
-"""Build the presentation: ../P12_presentation.pptx (15 slides for the talk and 3 backup slides,
+"""Build the presentation: ../P12_presentation.pptx (15 slides for the talk and 4 backup slides,
 speaker notes, the demo video inside).
 
     python tools/make_slides.py
@@ -13,6 +13,7 @@ embedded in the .pptx, so the one file is the whole presentation.
 from __future__ import annotations
 
 import csv
+import math
 import pathlib
 import statistics
 import sys
@@ -163,7 +164,8 @@ def part3():
         lam_v = float(lam or 10)
         reward = statistics.mean(-0.2 * float(r["stop_s"]) + ((1.0 if int(r["correct"]) else -lam_v)
                                                              if r["decision"] == "DONE" else 0.0) for r in rs)
-        return dict(ok=sum(int(r["correct"]) for r in pres), fd=sum(int(r["false_done"]) for r in rs),
+        absn = [r for r in rs if r["condition"] == "absent"]        # false "done" on absent balls, as stop.py counts it
+        return dict(ok=sum(int(r["correct"]) for r in pres), fd=sum(int(r["false_done"]) for r in absn),
                     t=statistics.mean(float(r["stop_s"]) for r in pres),
                     t_abs=statistics.mean(float(r["stop_s"]) for r in rs if r["condition"] == "absent"), reward=reward)
 
@@ -215,7 +217,7 @@ class Deck:
             wave = s.shapes.add_picture(str(WAVE_CORNER), Inches(W - CORNER_W), 0, Inches(CORNER_W), Inches(CORNER_H))
         wave.name = "background wave"
         wave._element.nvPicPr.cNvPr.set("descr", "")
-        s.dark = dark
+        s.dark, s.big_wave = dark, big_wave
         self.n += 1
         if key:
             self.where[key] = self.n
@@ -307,7 +309,8 @@ def header(s, eyebrow, title, req=None):
 def footer(s, deck, note):
     soft = ON_DARK_SOFT if s.dark else INK_SOFT
     text(s, 0.6, 7.0, 11.2, 0.25, note, size=10, color=soft, name="footer")
-    text(s, 12.2, 7.0, 0.53, 0.25, str(deck.n), size=10, color=soft, align=PP_ALIGN.RIGHT, name="page")
+    text(s, 12.2, 7.0, 0.53, 0.25, str(deck.n), size=10, color=ON_DARK if s.big_wave else soft,   # readable on the wave
+         align=PP_ALIGN.RIGHT, name="page")
 
 
 def dot(s, x, y, size, label, fill=None, color=NAVY, font_size=16):
@@ -453,6 +456,35 @@ def check_lines():
     return counts, verdict
 
 
+def p1_csv_rows(fresh=False):
+    """Part 1's rows (one per scene and agent), without the calibration scenes."""
+    path = HERE / "results" / "part1" / "fresh" / "results.csv" if fresh else HERE / "results.csv"
+    with path.open(encoding="utf-8", newline="") as fh:
+        return [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
+
+
+def live_count(part):
+    """'40/40' from the live check's log: the policy run in MuJoCo agrees with the cached evaluation."""
+    import re
+    name = {"part2": "rl_live_log.txt", "part3": "stop_live_log.txt"}[part]
+    return re.search(r"on (\d+/\d+)", (HERE / "results" / part / name).read_text(encoding="utf-8")).group(1)
+
+
+def fill(slide, numbers):
+    """Replace {key} in every text run and table cell of a slide with that key's final slide number."""
+    def runs(tf):
+        for par in tf.paragraphs:
+            yield from par.runs
+    for shp in slide.shapes:
+        frames = [shp.text_frame] if shp.has_text_frame else []
+        if shp.has_table:
+            frames += [c.text_frame for row in shp.table.rows for c in row.cells]
+        for tf in frames:
+            for r in runs(tf):
+                for k, v in numbers.items():
+                    r.text = r.text.replace("{" + k + "}", str(v))
+
+
 def why_counts():
     """results/part1/why.csv: the same final pictures read by the RGB test and by the hue test."""
     rows = read("part1/why.csv")
@@ -468,7 +500,7 @@ def why_counts():
 # =============================================================================
 # 3. The slides. The talk follows the course's presentation template:
 #    question + prediction, setup + twin, live demo, table + CHECK, why + the run that tested it,
-#    the RL parts, the scorecard, what surprised us + next. Three backup slides follow.
+#    the RL parts, the scorecard, what surprised us + next. Four backup slides follow.
 # =============================================================================
 def build(d):
     deck = Deck()
@@ -518,72 +550,81 @@ def build(d):
          "step and with an agent that trusts the network’s own confidence? And does the answer carry through a new word "
          "(“scarlet”) and a new two-step skill (“look at the red ball, then raise the hand on that side”)?", {})]],
         size=17, italic=True)
-    text(s, 0.9, 5.0, 5.0, 1.2, [
+    text(s, 0.9, 4.8, 5.0, 0.8, [
         [("Measured as counts out of 20 scenes:", {"bold": True})],
         [("false “done”", {"bold": True, "color": BAD}), (" (lower is better)  ·  ", {}),
          ("correct “done”", {"bold": True, "color": GOOD}), (" (higher is better)  ·  for the two-step skill, which hand goes up", {})]],
         size=13, color=INK_SOFT, spacing=4)
-    text(s, 6.55, 1.82, 6.2, 0.3, "THE PREDICTION  (PROPOSAL, SECTION 2)", size=12, bold=True, color=AMBER)
-    preds = [("Ball in view:", " the verifier and the twin both ≥ 18/20 correct."),
-             ("Ball absent:", " the twin says “done” 20/20; the verifier refuses ≥ 18/20."),
-             ("Confidence:", " any threshold keeping ≥ 18/20 present balls says “done” on ≥ 10/20 absent ones."),
-             ("New word:", " “scarlet” ≥ 18/20; “crimson” (not taught) refused 20/20."),
-             ("Two-step:", " correct hand ≥ 18/20; ball absent: the twin raises a hand 20/20, the verifier none."),
-             ("Lights × 0.5:", " the verifier keeps ≤ 10/20, the cost of a check.")]
-    for i, (lead, rest) in enumerate(preds):
-        y = 2.22 + i * 0.6
-        dot(s, 6.55, y, 0.4, str(i + 1), font_size=13)
-        text(s, 7.1, y + 0.03, 5.65, 0.55, [[(lead, {"bold": True}), (rest, {})]], size=14)
-    card(s, 6.55, 5.95, 6.18, 0.75, HIGHLIGHT)
-    text(s, 6.8, 6.05, 5.7, 0.6, [[("The CHECK rule was frozen at the same time. ", {"bold": True}),
-                                   ("Parts 2 and 3 (RL): predictions R1–R4 dated 2026-11-28, S1–S5 dated 2026-12-04.", {})]],
+    card(s, 0.85, 5.72, 5.05, 0.75, HIGHLIGHT)
+    text(s, 1.05, 5.77, 4.65, 0.65, [[("The CHECK rule was frozen at the same time. ", {"bold": True}),
+                                      ("Parts 2 and 3 (RL): predictions R1–R4 dated 2026-11-28, S1–S5 dated 2026-12-04.", {})]],
          size=12, anchor=MSO_ANCHOR.MIDDLE)
-    footer(s, deck, "proposal.md, sections 1, 2 and 5 (quoted as written)  ·  all 15 predictions are scored on slide "
-           "{scorecard}")
+    text(s, 6.55, 1.82, 6.2, 0.3, "THE PREDICTION  (PROPOSAL, SECTION 2)", size=12, bold=True, color=AMBER)
+    preds = [("Ball in view:", " the verifier and the twin both ≥ 18/20 correct", "the check costs nothing when the ball is there."),
+             ("Ball absent:", " the twin says “done” 20/20; the verifier refuses ≥ 18/20",
+              "where the network points there is floor or another ball, not the named colour."),
+             ("Confidence:", " a threshold keeping ≥ 18/20 present balls still says “done” on ≥ 10/20 absent ones",
+              "week 11 measured confident peaks (up to 0.98) for absent balls."),
+             ("New word:", " “scarlet” ≥ 18/20; “crimson” (not taught) refused 20/20",
+              "the parser refuses an unknown word before the network is asked."),
+             ("Two-step:", " correct hand ≥ 18/20; ball absent: the twin raises a hand 20/20, the verifier none",
+              "the twin acts on a belief that was never true."),
+             ("Lights × 0.5:", " the verifier keeps ≤ 10/20 correct",
+              "its check compares with the ball’s colour in full light: the cost of a check.")]
+    line_h = 0.217                                     # one line of 13 pt text, in inches; about 75 characters fit
+    lines = [math.ceil(len(lead + rest + ", because " + why) / 75) for lead, rest, why in preds]
+    gap = (6.7 - 2.2 - line_h * sum(lines)) / (len(preds) - 1)     # equal gaps, down to the bottom of the left card
+    y = 2.2
+    for i, ((lead, rest, why), n) in enumerate(zip(preds, lines)):
+        dot(s, 6.55, y, 0.38, str(i + 1), font_size=12)
+        text(s, 7.08, y, 5.67, n * line_h + 0.05, [[(lead, {"bold": True}), (rest + ", because ", {}),
+                                                    (why, {"color": INK_SOFT, "italic": True})]], size=13)
+        y += n * line_h + gap
+    footer(s, deck, "proposal.md, sections 1, 2 and 5: the question as written; the predictions shortened, with their numbers "
+           "and reasons as written  ·  all 15 are scored on slide {scorecard}")
     question_slide = s
 
     # 4 -- the setup and the twin ---------------------------------------------------------
     s = deck.slide(alt=True, key="setup", notes=(
         "The setup in one picture. The robot parses the words, HeatNet says where the ball is, the waist turns "
-        "there, then the check, then the action. Three agents make exactly the same movement; only the last "
-        "verdict differs. The twin is the verifier with one change: the check is removed. Same scenes, seeds, "
-        "instructions and movement, so any difference comes from the check. (About 1 minute.)"))
-    header(s, "The setup and the twin", "Words → plan → look → check → act", req="setup + the twin")
-    steps = [("Parse", "words → skills; “scarlet” → red"), ("HeatNet", "picture + words → where"),
-             ("Turn", "waist servo, 2 s, smooth"), ("Check", "is it really the named colour, in the middle?"),
-             ("Act", "raise the hand on that side")]
-    bw, gap = 2.1, 0.42
+        "there, then the check, then the action. The two pictures are the same scene, the same instruction and the "
+        "same turn: the yellow ball is behind the robot. On the left the verifier checks the pixels where the "
+        "network points, finds no yellow and refuses. On the right the twin, the same agent with only the check "
+        "removed, says done and raises its left hand for a ball that is not there. MuJoCo is deterministic and the "
+        "check runs after the turn, so the movement is identical and the check is the only cause of the difference. "
+        "A third agent trusts the network's confidence instead of checking. (About 1 minute.)"))
+    header(s, "The setup and the twin", "Same scene, same turn: the twin only skips the check", req="setup + the twin")
+    steps = [("Parse", "words → skills"), ("HeatNet", "picture + words → where"), ("Turn", "the waist, 2 s"),
+             ("Check", "the named colour, in the middle?"), ("Act", "raise the hand on that side")]
+    bw, gap = 2.1, 0.41
     for i, (t, sub) in enumerate(steps):
         x = 0.6 + i * (bw + gap)
         is_check = t == "Check"
-        c = card(s, x, 1.8, bw, 1.5, HIGHLIGHT if is_check else CARD, line=AMBER if is_check else None)
+        c = card(s, x, 1.6, bw, 0.92, HIGHLIGHT if is_check else CARD, line=AMBER if is_check else None)
         c.name = f"step {t}"
-        col, soft = (ON_DARK, ON_DARK_SOFT) if is_check else (INK, INK_SOFT)
-        text(s, x + 0.15, 1.97, bw - 0.3, 0.4, t, size=20, bold=True, color=AMBER if is_check else col, align=PP_ALIGN.CENTER)
-        text(s, x + 0.15, 2.43, bw - 0.3, 0.85, sub, size=13, color=soft, align=PP_ALIGN.CENTER)
+        text(s, x + 0.1, 1.67, bw - 0.2, 0.35, t, size=16, bold=True, color=AMBER if is_check else INK, align=PP_ALIGN.CENTER)
+        text(s, x + 0.1, 2.03, bw - 0.2, 0.45, sub, size=11, color=ON_DARK_SOFT if is_check else INK_SOFT, align=PP_ALIGN.CENTER)
         if i < len(steps) - 1:
-            a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + bw + 0.08), Inches(2.45), Inches(gap - 0.16), Inches(0.28))
+            a = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(x + bw + 0.07), Inches(1.93), Inches(gap - 0.14), Inches(0.26))
             a.fill.solid()
             a.fill.fore_color.rgb = rgb(INK_SOFT)
             a.line.fill.background()
-    text(s, 0.6 + 3 * (bw + gap), 3.38, bw, 0.3, "the twin skips this step", size=12, bold=True, color=AGENT["twin"],
-         align=PP_ALIGN.CENTER)
-    agents = [("verify", "Verifier", "Checks the hue of the pixels where the network points: a second sense the network cannot fool."),
-              ("twin", "Twin: one change", "The same agent with only the check removed. Same scenes, seeds, instructions and movement."),
-              ("confidence", "Confidence", "Trusts the network: “done” if the heat-map peak ≥ 0.663, a threshold set on held-out scenes.")]
-    cw = (W - 1.2 - 2 * 0.4) / 3
-    for i, (key, name, body) in enumerate(agents):
-        x = 0.6 + i * (cw + 0.4)
-        card(s, x, 3.85, cw, 1.85, line=AGENT["twin"] if key == "twin" else None)
-        pill(s, x + 0.3, 4.07, name, AGENT[key])
-        text(s, x + 0.3, 4.6, cw - 0.6, 1.05, body, size=15)
-    card(s, 0.6, 5.95, W - 1.2, 0.75, HIGHLIGHT)
-    text(s, 0.9, 6.0, W - 1.8, 0.65, [[("Why this is a fair comparison: ", {"bold": True, "color": AMBER}),
-                                       ("MuJoCo is deterministic and the check runs after the turn, so the movement is identical. "
-                                        "The only cause of a difference is the check.", {})]],
-         size=14, anchor=MSO_ANCHOR.MIDDLE)
-    footer(s, deck, "The robot senses only its camera and its waist angle; the simulator’s ball position is used only to score  ·  "
-           "project.py, built on soc4180.agent and week 11’s scene")
+    text(s, 0.6 + 3 * (bw + gap) - 0.3, 2.56, bw + 0.6, 0.26, "the twin skips this step: the one change", size=11,
+         bold=True, color=AGENT["twin"], align=PP_ALIGN.CENTER)
+    pw_, ph_ = 5.85, 5.85 * 9 / 16
+    for i, (key, fig, tag, body) in enumerate([
+            ("verify", "demo_verifier.png", "Verifier", "checks the pixels where the network points: no yellow, so it refuses."),
+            ("twin", "demo_twin.png", "Twin", "the same agent, the check removed: says “done” and raises a hand for nothing.")]):
+        x = 0.6 if i == 0 else W - 0.6 - pw_
+        frame = card(s, x - 0.05, 2.92, pw_ + 0.1, ph_ + 0.1, AGENT[key], radius=0.02)
+        frame.name = f"{tag} frame"
+        picture(s, FIG / fig, x, 2.97, w=pw_, h=ph_,
+                alt=f"The {tag.lower()} in the demo scene: the yellow ball is behind the robot; " + body)
+        pill(s, x, 2.97 + ph_ + 0.17, tag, AGENT[key])
+        text(s, x + 0.16 + 0.105 * len(tag) + 0.15, 2.97 + ph_ + 0.17, pw_ - 1.3, 0.4, body, size=13,
+             anchor=MSO_ANCHOR.MIDDLE)
+    footer(s, deck, "Demo scene, seed 3 (demo.py --still)  ·  a third agent, “confidence”, says “done” if the heat-map peak "
+           "≥ 0.663, set on held-out scenes  ·  the robot senses only its camera and waist angle")
 
     # 5 -- what we added, and the code we started from ------------------------------------
     s = deck.slide(key="added", notes=(
@@ -613,19 +654,21 @@ def build(d):
     text(s, 6.75, 5.37, 5.7, 1.3, [
         [("MuJoCo", {"bold": True}), (" Apache-2.0  ·  ", {}), ("G1 model", {"bold": True}), (" (vendor/ubrain) Apache-2.0", {})],
         [("Stable-Baselines3, Gymnasium", {"bold": True}), (" MIT  ·  ", {}), ("PyTorch, NumPy", {"bold": True}), (" BSD", {})],
-        [("python-pptx", {"bold": True}), (" MIT, for these slides only", {})]],
+        [("python-pptx", {"bold": True}), (" MIT, and ", {}), ("Python-Markdown", {"bold": True}),
+         (" BSD: only for these slides and the PDF report", {})]],
         size=13, spacing=6)
     footer(s, deck, "7 conditions × 20 seeded scenes × 3 agents = 420 runs, plus 24 PPO policies  ·  report.md, section 2")
 
     # 6 -- demo ------------------------------------------------------------
     s = deck.slide(dark=True, key="demo", notes=(
-        "Run the live demo first: python demo.py (f for full screen), or python demo.py --mujoco for MuJoCo's own "
-        "viewer. Point at the gaze ray (where the network points) and the robot's own view (top right). Clip 1: the "
-        "yellow ball is behind the robot; the network still points somewhere, the robot turns there, the pixels are "
-        "not yellow, so it refuses. Clip 2: the twin, same turn, no check, raises its left hand for a ball that is not "
-        "there. Clip 3: ball in view, correct hand. Clip 4: the PPO agent refuses. If the live demo does not start, "
-        "click the video and say that it is a recording. With time left: python demo.py --interactive, and let the "
-        "audience type an instruction. (About 1.5 minutes.)"))
+        "Run it live in MuJoCo's viewer: python demo.py --mujoco (drag with the mouse once to show it is live). "
+        "python demo.py shows the same clips in our captioned window, with the robot's own view (f for full screen). "
+        "Point at the gaze ray (where the network points). Clip 1: the yellow ball is behind the robot; the network "
+        "still points somewhere, the robot turns there, the pixels are not yellow, so it refuses. Clip 2: the twin, "
+        "same turn, no check, raises its left hand for a ball that is not there. Clip 3: ball in view, correct hand. "
+        "Clip 4: the PPO agent refuses. If the live demo does not start, click the video and say that it is a "
+        "recording. With time left: python demo.py --interactive, and let the audience type an instruction. "
+        "(About 1.5 minutes.)"))
     header(s, "Live demo in MuJoCo", "“Look at the yellow ball, then raise the hand on that side”", req="live demo, then the twin")
     vw = 8.3
     movie = s.shapes.add_movie(str(VIDEO), Inches(0.6), Inches(1.75), Inches(vw), Inches(vw * 9 / 16),
@@ -642,7 +685,7 @@ def build(d):
         card(s, 9.2, y, 3.53, 1.05, line=AGENT["twin"] if key == "twin" else None)
         pill(s, 9.4, y + 0.14, tag, AGENT[key])
         text(s, 9.4, y + 0.55, 3.2, 0.45, body, size=13)
-    footer(s, deck, "Live: python demo.py (f: full screen)  ·  MuJoCo’s viewer: python demo.py --mujoco  ·  "
+    footer(s, deck, "Live in MuJoCo’s viewer: python demo.py --mujoco  ·  captioned window: python demo.py  ·  "
            "your own instruction: python demo.py --interactive")
 
     # 7 -- the table from results.csv and the CHECK line ------------------------------------------
@@ -821,10 +864,10 @@ def build(d):
         f"{d['converged']} of {d['policies']} policies reach the threshold's training reward. (About 45 seconds.)"))
     header(s, "Part 2 · Version 2", "Evidence is safe for free; confidence only at a price", req="use RL")
     line_chart(s, 0.6, 1.75, 6.0, 4.0, "Ball in view: correct “done” (higher is better)", cats,
-               [("verifier (hand-written)", [p1[("present", "verify", "correct")]] * 4, AGENT["verify"], False),
-                ("best confidence threshold", [rc[lam][0] for lam in lams], AGENT["rule"], True),
+               [("best confidence threshold", [rc[lam][0] for lam in lams], AGENT["rule"], True),
                 ("PPO, confidence only", [co[lam][0] for lam in lams], AGENT["rl_conf"], True),
-                ("PPO with pixel evidence", [ev[lam][0] for lam in lams], AGENT["rl"], False)])
+                ("PPO with pixel evidence", [ev[lam][0] for lam in lams], AGENT["rl"], False),
+                ("verifier (hand-written)", [p1[("present", "verify", "correct")]] * 4, AGENT["verify"], True)])   # dashed, on top: it equals PPO with evidence
     line_chart(s, 6.73, 1.75, 6.0, 4.0, "Ball absent: false “done” (lower is better)", cats,
                [("twin (no check)", [p1[("absent", "twin", "false_done")]] * 4, AGENT["twin"], False),
                 ("best confidence threshold", [rc[lam][1] for lam in lams], AGENT["rule"], True),
@@ -896,11 +939,11 @@ def build(d):
              ("R2. No λ: confidence ≥ 16/20 and ≤ 2 false", "16 · 2 (v1); 15 · 3 (v2)", "unclear"),
              ("R3. LOOK again recovers misses", "never looks again", "failed"),
              ("R4. ≤ 1/20 false at every light", "0 at all 6 levels", "held")]
-    table(s, [("Parts 1 and 2", "Measured", "Verdict")] + score, 0.6, 1.75, (4.75, 2.45, 1.0), size=11,
+    table(s, [("Parts 1 and 2", "Measured", "Verdict")] + score, 0.6, 1.75, (4.95, 2.3, 1.0), size=12,
           colours={"held": GOOD, "failed": BAD, "unclear": AMBER_DARK})
     table(s, [("Part 3 (v2)", "Measured", "Verdict")] + [(a, b, "held" if ok else "failed") for a, b, ok in score3],
-          8.95, 1.75, (2.0, 1.03, 0.75), size=11, colours={"held": GOOD, "failed": BAD})
-    text(s, 8.95, 4.45, 3.78, 1.6, [[("Checks: ", {"bold": True}),
+          9.1, 1.75, (1.9, 0.98, 0.75), size=12, colours={"held": GOOD, "failed": BAD})
+    text(s, 9.1, 4.8, 3.63, 1.5, [[("Checks: ", {"bold": True}),
                                      ("Part 1 CHECK PASS  ·  Part 2 CHECK PASS, live 40/40  ·  Part 3: version 1 FAIL, "
                                       f"version 2 PASS, live {sp['live']}", {})]], size=12, color=INK_SOFT)
     footer(s, deck, "proposal.md (predictions and dates)  ·  report.md, sections 4–8  ·  every failed prediction is explained there")
@@ -910,8 +953,10 @@ def build(d):
         "Our answer to the question: refuse when a second sense disagrees with the network, not when the network "
         "is unsure, and check between every step of a plan. What surprised us: dim light did not break the check, "
         "the threshold was less bad than we said, PPO never looked again, and both first PPO versions refused "
-        "everything. Next: a decoy ball of the same colour, because a colour check verifies colour, not identity. "
-        "Then questions. The backup slides after this one are for questions only."))
+        "everything. Next, each with its prediction: a decoy ball of the same colour, where we expect the verifier "
+        "to fail, because a colour check verifies colour, not which ball; and balls that start out of view, where we "
+        "expect Part 3's agent to refuse at once instead of searching. Then questions. The backup slides after this "
+        "one are for questions only."))
     header(s, "What surprised us, and what we would run next", "Refuse when a second sense disagrees with the network",
            req="surprises + next")
     cw = (W - 1.2 - 0.4) / 2
@@ -925,18 +970,49 @@ def build(d):
         size=15, spacing=9)
     card(s, 0.6 + cw + 0.4, 1.75, cw, 3.6)
     x2 = 0.9 + cw + 0.4
-    text(s, x2, 1.92, cw - 0.6, 0.4, "What we would run next", size=19, bold=True, color=AMBER)
+    text(s, x2, 1.92, cw - 0.6, 0.4, "What we would run next, and our prediction", size=19, bold=True, color=AMBER)
     text(s, x2, 2.42, cw - 0.6, 2.9, [
-        [("A decoy ball of the same colour ", {"bold": True}), ("while the named one is hidden. Prediction: the verifier "
-                                                                "says a wrong “done”; it needs a size or position check.", {})],
-        [("Balls that start out of view, ", {"bold": True}), ("so the robot must learn to search before it refuses.", {})],
-        [("RL on the motors: ", {"bold": True}), ("a learned turn instead of the course’s waist skill.", {})]],
-        size=15, spacing=9)
+        [("A decoy ball of the same colour ", {"bold": True}), ("in view while the named one is hidden. ", {}),
+         ("Prediction: ", {"bold": True, "color": AMBER}),
+         ("the verifier says a wrong “done”, because a colour check verifies colour, not which ball.", {})],
+        [("Balls that start out of view. ", {"bold": True}), ("Prediction: ", {"bold": True, "color": AMBER}),
+         ("Part 3’s agent refuses every one on the first picture, without turning: it never learned to search.", {})]],
+        size=15, spacing=12)
     text(s, 0.6, 5.5, 12.1, 0.3, "Some parts of the code and text were written with the help of AI tools. "
          "We checked, ran and tested everything ourselves.", size=12, color=ON_DARK_SOFT)
-    footer(s, deck, "Questions?  ·  backup slides follow: what PPO learned, the light sweep, the theory check")
+    footer(s, deck, "Questions?  ·  backup slides follow: the twin and the runs behind every claim, what PPO learned, "
+           "the light sweep, the theory check")
 
-    # 16 -- backup: what PPO learned -------------------------------------------------------
+    # 16 -- backup: the twin and the number of runs behind every claim ---------------------------
+    p1_rows, fresh_rows = len(p1_csv_rows()), len(p1_csv_rows(fresh=True))
+    why_n = sum(n for *_, n in (why_counts()[c] for c in ("present", "absent", "present_dim")))
+    s = deck.slide(alt=True, key="b_runs", notes=(
+        "Backup, for the two questions the course says to expect for every claim: what was the twin, and how many "
+        "runs. Each row is one claim from the talk, the one thing that changes against its twin, and the runs "
+        "behind it. Every count is read from the results files."))
+    header(s, "Backup · What was the twin? How many runs?", "The twin and the runs behind every claim")
+    rows = [("Claim (slide)", "The twin: the one thing that changes", "Runs behind it"),
+            (f"The verifier refuses absent balls, the twin never does ({deck.where['results']})",
+             "the same agent with the check removed",
+             f"{p1_rows} runs: 7 conditions × 20 scenes × 3 agents; fresh scenes: {fresh_rows} more"),
+            (f"Hue survives dim light, RGB does not ({deck.where['why']})", "the same final pictures, read by both colour tests",
+             f"{why_n} scenes: 3 conditions × 20"),
+            (f"Confidence is not evidence ({deck.where['trap']})", "a threshold on the network’s peak instead of the check",
+             f"{len(read('part1/confidence_sweep.csv'))} thresholds × 20 present + 20 absent scenes"),
+            (f"PPO with evidence is as good as the verifier ({deck.where['v2']})", "the RL twin: the same PPO without the pixel evidence",
+             f"{d['policies']} policies (4 λ × 3 seeds × 2 agents); 20 + 20 test, 100 + 100 fresh scenes; "
+             f"live {live_count('part2').split('/')[1]}"),
+            (f"Deciding in {sp['ev']['t']:.2f} s instead of 2 s ({deck.where['part3']})",
+             "the fixed 2 s schedule; PPO without the pixel evidence",
+             f"{d['policies']} policies; 20 + 20 test, 100 + 100 fresh scenes; live {sp['live'].split('/')[1]}"),
+            ("The difference is not luck ({b_theory})", "verifier against twin, Fisher’s exact test",
+             f"100 + 100 fresh scenes; p = {d['fisher_twin']}")]
+    table(s, rows, 0.6, 1.75, (4.55, 3.9, 3.68), size=13, row_h=0.62)
+    runs_slide = s
+    footer(s, deck, "results.csv, results/part1/fresh/, why.csv, confidence_sweep.csv, rl_results.csv, stop_results.csv, "
+           "analysis_log.txt  ·  every scene is a seeded G1 scene in MuJoCo")
+
+    # 17 -- backup: what PPO learned -------------------------------------------------------
     s = deck.slide(alt=True, key="b_policy", notes=(
         "Backup, for questions. Left: the evidence agent decides on hue. At confidence 0.5 it needs about 22-24 percent "
         "of the patch in the named hue. But near-certain confidence lowers the bar: at 0.999 it needs no matching pixel "
@@ -953,12 +1029,13 @@ def build(d):
          size=15)
     footer(s, deck, "results/figures/rl_policy.png  ·  thresholds measured on the 3 trained λ = 10 policies")
 
-    # 17 -- backup: light sweep -------------------------------------------------------------
+    # 18 -- backup: light sweep -------------------------------------------------------------
     dims = d["dims"]
     lc = [f"× {dim:g}" for dim in dims]
-    sets = [("twin (no check)", "twin_light", AGENT["twin"], False), ("verifier", "verify_light", AGENT["verify"], False),
+    sets = [("twin (no check)", "twin_light", AGENT["twin"], False),
             ("best confidence threshold", "rule_confidence_light", AGENT["rule"], True),
-            ("PPO with pixel evidence", "rl_evidence_light", AGENT["rl"], False)]
+            ("PPO with pixel evidence", "rl_evidence_light", AGENT["rl"], False),
+            ("verifier", "verify_light", AGENT["verify"], True)]            # dashed, on top, where it meets PPO
     cl = d["confidence_rule_light"]
     s = deck.slide(key="b_light", notes=(
         "Backup, for questions. The lights dimmed from x 1.0 down to x 0.1, below the darkest light PPO trained on "
@@ -976,7 +1053,7 @@ def build(d):
                                       f"{max(v[1] for v in cl.values())}/20 absent balls.", {})]], size=15)
     footer(s, deck, "results/part2/rl_results.csv  ·  6 light levels × 20 scenes × present / absent  ·  λ = 10; PPO: median of 3 seeds")
 
-    # 18 -- backup: theory check -----------------------------------------------------------------
+    # 19 -- backup: theory check -----------------------------------------------------------------
     ece, chow, ci = d["ece"], d["chow"], d["ci"]
     s = deck.slide(alt=True, key="b_theory", notes=(
         "Backup, for questions. Read as a probability, HeatNet's peak is overconfident (calibration error "
@@ -1009,11 +1086,9 @@ def build(d):
         size=14, spacing=8)
     footer(s, deck, "analysis.py  ·  results/statistics/analysis_log.txt, analysis_chow.csv, analysis_intervals.csv  ·  logistic fitted on training scenes only")
 
-    # the question slide's footer and the requirements slide need the final slide numbers
-    for shp in question_slide.shapes:
-        if shp.name == "footer":
-            run = shp.text_frame.paragraphs[0].runs[0]
-            run.text = run.text.replace("{scorecard}", str(deck.where["scorecard"]))
+    # some slides name other slides: fill in the final numbers, then the requirements slide
+    for sl in (question_slide, runs_slide):
+        fill(sl, deck.where)
     requirements(req_slide, deck.where, failed)
     return deck
 
@@ -1027,12 +1102,12 @@ def requirements(s, at, failed):
     reqs = [("Question and prediction, dated", "proposal.md, 2026-11-27, before the first run", pages("question")),
             ("Setup and the twin", "one change: the twin has no check", pages("setup")),
             ("Code we started from, licences", "course code, HeatNet, libraries", pages("added")),
-            ("Live demo in MuJoCo, then the twin", "python demo.py; a recording as backup", pages("demo")),
+            ("Live demo in MuJoCo, then the twin", "python demo.py --mujoco; a recording as backup", pages("demo")),
             ("The table and the CHECK line", "results.csv · CHECK PASS", pages("results")),
             ("Why, tested by a run", "why.py: peaks, hue vs RGB, thresholds", pages("why", "trap")),
             ("Use RL", "Stable-Baselines3 PPO, Parts 2 and 3", pages("rl", "v1", "v2", "part3")),
             ("Failures reported as failures", f"{failed} of 15 predictions failed; version 1 kept", pages("v1", "scorecard")),
-            ("Every number from a results file", "the file is named in each footer", "every slide"),
+            ("Every number from a results file", f"named in each footer; runs per claim: slide {at['b_runs']}", "every slide"),
             ("What surprised us, and next", "and our answer to the question", pages("end"))]
     cw, rh = (W - 1.2 - 0.35) / 2, 0.92
     for i, (what, how, where) in enumerate(reqs):
@@ -1053,8 +1128,14 @@ def main() -> int:
             return 1
     waves()
     deck = build(data())
-    deck.prs.save(OUT)
-    print(f"-> {OUT}  ({deck.n} slides, {OUT.stat().st_size / 1e6:.1f} MB)")
+    out = OUT
+    try:
+        deck.prs.save(out)
+    except PermissionError:          # the deck is open in PowerPoint: write the new one next to it
+        out = OUT.with_name(OUT.stem + " (new).pptx")
+        deck.prs.save(out)
+        print(f"{OUT.name} is open in another program, so the new deck was written to {out.name}")
+    print(f"-> {out}  ({deck.n} slides, {out.stat().st_size / 1e6:.1f} MB)")
     return 0
 
 
