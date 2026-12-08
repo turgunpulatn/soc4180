@@ -1,4 +1,4 @@
-"""Build the presentation: ../P12_presentation.pptx (15 slides for the talk and 4 backup slides,
+"""Build the presentation: P12_presentation.pptx (15 slides for the talk and 4 backup slides,
 speaker notes, the demo video inside).
 
     python tools/make_slides.py
@@ -6,7 +6,7 @@ speaker notes, the demo video inside).
 Every number on a slide is read from the result files in results/ (results.csv,
 confidence_sweep.csv, rl_results.csv, stop_results.csv, analysis_*), and the charts are native PowerPoint charts made from them, so they can be
 edited in PowerPoint. The talk follows the course's presentation template, and slide 2 maps every
-course requirement to its slide. The demo video is data/demo.mp4 (python demo.py --video makes it); it is
+course requirement to its slide. The demo video is media/demo.mp4 (python scripts/demo.py --video makes it); it is
 embedded in the .pptx, so the one file is the whole presentation.
 """
 
@@ -27,10 +27,11 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-HERE = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
-OUT = HERE.parent / "P12_presentation.pptx"
-FIG = HERE / "results" / "figures"
-VIDEO, POSTER = HERE / "data" / "demo.mp4", HERE / "data" / "demo_still.png"
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
+OUT = ROOT / "P12_presentation.pptx"
+FIG = ROOT / "results" / "figures"
+MEDIA = ROOT / "media"
+VIDEO, POSTER = MEDIA / "demo.mp4", MEDIA / "demo_still.png"
 
 # The look: every slide deep navy with teal-to-blue line waves; one bright colour per agent.
 NAVY, NAVY_CARD, INK, INK_SOFT = "081634", "112A5C", "F3F6FB", "A9B8D3"
@@ -42,7 +43,7 @@ AGENT = {"verify": "4D9FFF", "twin": "FF7A4D", "confidence": "F2B33D", "rl": "2F
 GOOD, BAD, AMBER_DARK = "3DDC97", "FF7A59", "F2B544"
 FONT = "Calibri"
 W, H = 13.333, 7.5
-WAVE_BIG, WAVE_CORNER = FIG / "wave_big.png", FIG / "wave_corner.png"
+WAVE_BIG, WAVE_CORNER = MEDIA / "wave_big.png", MEDIA / "wave_corner.png"
 CORNER_W, CORNER_H = 6.0, 0.95          # the corner wave sits above the titles
 
 
@@ -84,7 +85,7 @@ def waves():
             fig.savefig(path, transparent=True)
         plt.close(fig)
 
-    FIG.mkdir(parents=True, exist_ok=True)
+    MEDIA.mkdir(parents=True, exist_ok=True)
     draw(WAVE_BIG, W, 1.9, 70, 0.30, 0.42, fade_left=False)
     draw(WAVE_CORNER, CORNER_W, CORNER_H, 40, 0.30, 0.45, fade_left=True)
 
@@ -97,12 +98,12 @@ def rgb(h):
 # 1. The data: every number on the slides comes from here.
 # =============================================================================
 def read(name):
-    with (HERE / "results" / name).open(encoding="utf-8", newline="") as fh:
+    with (ROOT / "results" / name).open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
 
 
 def data():
-    with (HERE / "results.csv").open(encoding="utf-8", newline="") as fh:
+    with (ROOT / "results.csv").open(encoding="utf-8", newline="") as fh:
         p1 = [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
     rl = read("part2/rl_results.csv")
 
@@ -134,7 +135,7 @@ def data():
         d[a + "_light"] = {dim: (n2(a, "present", dim, "correct"), n2(a, "absent", dim, "false_done")) for dim in d["dims"]}
         d[a + "_fresh"] = (n2(a, "present", 1.0, "correct", split="fresh"), n2(a, "absent", 1.0, "false_done", split="fresh"))
     # Part 1 on fresh scenes 401-500 (course environment), the version 1 diagnosis, PPO's training rewards
-    with (HERE / "results" / "part1" / "fresh" / "results.csv").open(encoding="utf-8", newline="") as fh:
+    with (ROOT / "results" / "part1" / "fresh" / "results.csv").open(encoding="utf-8", newline="") as fh:
         fresh = [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
     d["p1_fresh"] = {a: dict(false=sum(int(r["false_done"]) for r in fresh if r["agent"] == a),
                              hands=sum(1 for r in fresh if r["agent"] == a and r["condition"] == "two_step_absent" and r["hand"]),
@@ -184,9 +185,9 @@ def part3():
                                    rule_r[int(r["lam"]) if r["agent"] == "ppo_evidence" else ("c", int(r["lam"]))] - 0.02)
     v1 = read("old_versions/part3_v1/stop_training.csv")
     out["stop"]["v1_refused"] = sum(1 for r in v1 if r["agent"].startswith("ppo_") and float(r["train_reward"]) == 0)
-    live = (HERE / "results" / "part3" / "stop_live_log.txt").read_text(encoding="utf-8")
+    live = (ROOT / "results" / "part3" / "stop_live_log.txt").read_text(encoding="utf-8")
     out["stop"]["live"] = re.search(r"on (\d+/\d+) scenes", live).group(1)
-    log = (HERE / "results" / "statistics" / "analysis_log.txt").read_text(encoding="utf-8")
+    log = (ROOT / "results" / "statistics" / "analysis_log.txt").read_text(encoding="utf-8")
     out["ece"] = {k: float(re.search(k + r"\s+ECE = ([0-9.]+)", log).group(1))
                   for k in ("HeatNet peak, read as a probability", "logistic, pixel evidence", "logistic, confidence only")}
     out["chow"] = {(r["variant"], int(r["lam"])): r for r in read("statistics/analysis_chow.csv")}
@@ -449,7 +450,7 @@ def picture_in(s, path, x, y, w, h, pad=0.12, alt=""):
 
 def check_lines():
     """The last two lines of `python project.py --no-viewer`, as saved in results/part1/run_log.txt."""
-    lines = [ln.strip() for ln in (HERE / "results" / "part1" / "run_log.txt").read_text(encoding="utf-8").splitlines()
+    lines = [ln.strip() for ln in (ROOT / "results" / "part1" / "run_log.txt").read_text(encoding="utf-8").splitlines()
              if ln.strip()]
     counts = next(ln for ln in lines if ln.startswith("(a)"))
     verdict = next(ln for ln in lines if ln.startswith("CHECK"))
@@ -458,7 +459,7 @@ def check_lines():
 
 def p1_csv_rows(fresh=False):
     """Part 1's rows (one per scene and agent), without the calibration scenes."""
-    path = HERE / "results" / "part1" / "fresh" / "results.csv" if fresh else HERE / "results.csv"
+    path = ROOT / "results" / "part1" / "fresh" / "results.csv" if fresh else ROOT / "results.csv"
     with path.open(encoding="utf-8", newline="") as fh:
         return [r for r in csv.DictReader(fh) if r["condition"] != "calibration"]
 
@@ -467,7 +468,7 @@ def live_count(part):
     """'40/40' from the live check's log: the policy run in MuJoCo agrees with the cached evaluation."""
     import re
     name = {"part2": "rl_live_log.txt", "part3": "stop_live_log.txt"}[part]
-    return re.search(r"on (\d+/\d+)", (HERE / "results" / part / name).read_text(encoding="utf-8")).group(1)
+    return re.search(r"on (\d+/\d+)", (ROOT / "results" / part / name).read_text(encoding="utf-8")).group(1)
 
 
 def fill(slide, numbers):
@@ -515,7 +516,7 @@ def build(d):
     # the right part of the slide, full height: crop the 16:10 render to that shape around the robot and balls
     x0 = 6.35
     keep = ((W - x0) / H) / (1440 / 900)                    # the fraction of the image width that fits
-    pic = s.shapes.add_picture(str(FIG / "scene_wide.png"), Inches(x0), 0, Inches(W - x0), Inches(H))
+    pic = s.shapes.add_picture(str(MEDIA / "scene_wide.png"), Inches(x0), 0, Inches(W - x0), Inches(H))
     left = min(max(0.515 - keep / 2, 0), 1 - keep)
     pic.crop_left, pic.crop_right = left, 1 - keep - left
     pic._element.nvPicPr.cNvPr.set("descr", "The G1 robot standing among four coloured balls in MuJoCo")
@@ -618,7 +619,7 @@ def build(d):
         x = 0.6 if i == 0 else W - 0.6 - pw_
         frame = card(s, x - 0.05, 2.92, pw_ + 0.1, ph_ + 0.1, AGENT[key], radius=0.02)
         frame.name = f"{tag} frame"
-        picture(s, FIG / fig, x, 2.97, w=pw_, h=ph_,
+        picture(s, MEDIA / fig, x, 2.97, w=pw_, h=ph_,
                 alt=f"The {tag.lower()} in the demo scene: the yellow ball is behind the robot; " + body)
         pill(s, x, 2.97 + ph_ + 0.17, tag, AGENT[key])
         text(s, x + 0.16 + 0.105 * len(tag) + 0.15, 2.97 + ph_ + 0.17, pw_ - 1.3, 0.4, body, size=13,
@@ -661,20 +662,20 @@ def build(d):
 
     # 6 -- demo ------------------------------------------------------------
     s = deck.slide(dark=True, key="demo", notes=(
-        "Run it live in MuJoCo's viewer: python demo.py --mujoco (drag with the mouse once to show it is live). "
-        "python demo.py shows the same clips in our captioned window, with the robot's own view (f for full screen). "
+        "Run it live in MuJoCo's viewer: python scripts/demo.py --mujoco (drag with the mouse once to show it is live). "
+        "python scripts/demo.py shows the same clips in our captioned window, with the robot's own view (f for full screen). "
         "Point at the gaze ray (where the network points). Clip 1: the yellow ball is behind the robot; the network "
         "still points somewhere, the robot turns there, the pixels are not yellow, so it refuses. Clip 2: the twin, "
         "same turn, no check, raises its left hand for a ball that is not there. Clip 3: ball in view, correct hand. "
         "Clip 4: the PPO agent refuses. If the live demo does not start, click the video and say that it is a "
-        "recording. With time left: python demo.py --interactive, and let the audience type an instruction. "
+        "recording. With time left: python scripts/demo.py --interactive, and let the audience type an instruction. "
         "(About 1.5 minutes.)"))
     header(s, "Live demo in MuJoCo", "“Look at the yellow ball, then raise the hand on that side”", req="live demo, then the twin")
     vw = 8.3
     movie = s.shapes.add_movie(str(VIDEO), Inches(0.6), Inches(1.75), Inches(vw), Inches(vw * 9 / 16),
                                poster_frame_image=str(POSTER), mime_type="video/mp4")
     movie.name = "demo video"
-    text(s, 0.6, 1.75 + vw * 9 / 16 + 0.1, vw, 0.3, "Backup: a 27 s recording of python demo.py. We run it live; "
+    text(s, 0.6, 1.75 + vw * 9 / 16 + 0.1, vw, 0.3, "Backup: a 27 s recording of python scripts/demo.py. We run it live; "
          "if we play this instead, we say it is a recording.", size=12, color=ON_DARK_SOFT, italic=True)
     clips = [("verify", "1 · Verifier", "Ball behind it: turns, checks the pixels, refuses."),
              ("twin", "2 · Twin", "Same turn, no check: raises a hand for nothing."),
@@ -685,8 +686,8 @@ def build(d):
         card(s, 9.2, y, 3.53, 1.05, line=AGENT["twin"] if key == "twin" else None)
         pill(s, 9.4, y + 0.14, tag, AGENT[key])
         text(s, 9.4, y + 0.55, 3.2, 0.45, body, size=13)
-    footer(s, deck, "Live in MuJoCo’s viewer: python demo.py --mujoco  ·  captioned window: python demo.py  ·  "
-           "your own instruction: python demo.py --interactive")
+    footer(s, deck, "Live in MuJoCo’s viewer: python scripts/demo.py --mujoco  ·  captioned window: python scripts/demo.py  ·  "
+           "your own instruction: python scripts/demo.py --interactive")
 
     # 7 -- the table from results.csv and the CHECK line ------------------------------------------
     ft, fr = d["false_total"], d["p1_fresh"]
@@ -1102,7 +1103,7 @@ def requirements(s, at, failed):
     reqs = [("Question and prediction, dated", "proposal.md, 2026-11-27, before the first run", pages("question")),
             ("Setup and the twin", "one change: the twin has no check", pages("setup")),
             ("Code we started from, licences", "course code, HeatNet, libraries", pages("added")),
-            ("Live demo in MuJoCo, then the twin", "python demo.py --mujoco; a recording as backup", pages("demo")),
+            ("Live demo in MuJoCo, then the twin", "demo.py --mujoco; a recording as backup", pages("demo")),
             ("The table and the CHECK line", "results.csv · CHECK PASS", pages("results")),
             ("Why, tested by a run", "why.py: peaks, hue vs RGB, thresholds", pages("why", "trap")),
             ("Use RL", "Stable-Baselines3 PPO, Parts 2 and 3", pages("rl", "v1", "v2", "part3")),
@@ -1125,12 +1126,12 @@ def main(argv=None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description="build the slides")
-    ap.add_argument("--out", default=str(OUT), help=f"where to write the deck (default: ../{OUT.name})")
+    ap.add_argument("--out", default=str(OUT), help=f"where to write the deck (default: {OUT.name} in the project folder)")
     out = pathlib.Path(ap.parse_args(argv).out)
     out.parent.mkdir(parents=True, exist_ok=True)
     for f in (VIDEO, POSTER):
         if not f.exists():
-            print(f"missing {f}: run `python demo.py --video` and `python demo.py --still` first")
+            print(f"missing {f}: run `python scripts/demo.py --video` and `python scripts/demo.py --still` first")
             return 1
     waves()
     deck = build(data())

@@ -19,11 +19,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # the project folder, for project.py and rl.py
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]       # for project.py, rl.py and stop.py
 
 import rl  # noqa: E402
 
-HERE = pathlib.Path(__file__).resolve().parent
 OUT = rl.P.FIGURES
 # categorical slots from the reference palette, fixed per agent; each also has its own marker + line style
 STYLE = {

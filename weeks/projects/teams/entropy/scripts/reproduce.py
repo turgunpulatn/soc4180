@@ -1,16 +1,16 @@
 r"""Reproduce P12 in one command: tests, Part 1, Parts 2 and 3 (RL), the statistics, figures, demo video, the slides, one summary.
 
-    python reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe     (about 5 min)
-    python reproduce.py --quick ...    # the tests, then a 5-scene Part 1 and the RL evaluation   (about 1 min)
-    python reproduce.py --retrain ...  # also rebuild both RL caches and retrain all 48 policies   (about 45 min)
+    python scripts/reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe     (about 5 min)
+    python scripts/reproduce.py --quick ...    # the tests, then a 5-scene Part 1 and the RL evaluation   (about 1 min)
+    python scripts/reproduce.py --retrain ...  # also rebuild both RL caches and retrain all 48 policies   (about 45 min)
 
 The simulation steps run in the course environment (--sim-python: MuJoCo 3.12, as uv.lock pins it,
 where every version 2 number was made); the slides need python-pptx, so they run in the Python that
 starts this script. Without --sim-python, everything runs in that one Python.
 
 Each step runs its own script, exactly as a reader would run it, and its printed output goes to
-`data/reproduce_logs/<step>.txt`. The summary at the end collects every CHECK line and stops at the first
-failing step. Part 1 and why.py re-run into `data/`, so `results/` (the numbers the report quotes)
+`runs/logs/<step>.txt`. The summary at the end collects every CHECK line and stops at the first
+failing step. Part 1 and why.py re-run into `runs/`, so `results/` (the numbers the report quotes)
 is never overwritten; the RL evaluation and live check rewrite their files in `results/` identically.
 """
 
@@ -23,34 +23,34 @@ import subprocess
 import sys
 import time
 
-HERE = pathlib.Path(__file__).resolve().parent
-LOGS = HERE / "data" / "reproduce_logs"
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+LOGS = ROOT / "runs" / "logs"
 
 
 def steps(quick, retrain, sim_python=None):
     py = [sim_python or sys.executable, "-W", "ignore"]          # simulation, RL, figures, video
     here = [sys.executable, "-W", "ignore"]                      # the slides (python-pptx)
-    out = [("tests", py + ["-m", "unittest", "test_p12"])]
+    out = [("tests", py + ["tests/test_p12.py"])]
     if quick:
-        out.append(("part1 (5 scenes)", py + ["project.py", "--no-viewer", "--seeds", "5", "--out", "data/quick_results.csv"]))
-        out.append(("part2 evaluate", py + ["rl.py", "--evaluate"]))
+        out.append(("part1 (5 scenes)", py + ["project.py", "--no-viewer", "--seeds", "5", "--out", "runs/quick_results.csv"]))
+        out.append(("part2 evaluate", py + ["scripts/rl.py", "--evaluate"]))
         return out
     out.append(("part1", py + ["project.py", "--no-viewer"]))
-    out.append(("part1 why", py + ["why.py"]))
+    out.append(("part1 why", py + ["scripts/why.py"]))
     if retrain:
-        out.append(("part2 cache", py + ["rl.py", "--build"]))
-        out.append(("part2 train", py + ["rl.py", "--train"]))
-        out.append(("part3 cache", py + ["stop.py", "--build"]))
-        out.append(("part3 train", py + ["stop.py", "--train"]))
-    out += [("part2 evaluate", py + ["rl.py", "--evaluate"]),
-            ("part2 live", py + ["rl.py", "--live"]),
-            ("part3 evaluate", py + ["stop.py", "--evaluate"]),
-            ("part3 live", py + ["stop.py", "--live"]),
-            ("statistics", py + ["analysis.py"]),
+        out.append(("part2 cache", py + ["scripts/rl.py", "--build"]))
+        out.append(("part2 train", py + ["scripts/rl.py", "--train"]))
+        out.append(("part3 cache", py + ["scripts/stop.py", "--build"]))
+        out.append(("part3 train", py + ["scripts/stop.py", "--train"]))
+    out += [("part2 evaluate", py + ["scripts/rl.py", "--evaluate"]),
+            ("part2 live", py + ["scripts/rl.py", "--live"]),
+            ("part3 evaluate", py + ["scripts/stop.py", "--evaluate"]),
+            ("part3 live", py + ["scripts/stop.py", "--live"]),
+            ("statistics", py + ["scripts/analysis.py"]),
             ("figures", py + ["tools/plot.py"]),
             ("rl figures", py + ["tools/rl_plot.py"]),
-            ("demo video", py + ["demo.py", "--video"]),
-            ("demo still", py + ["demo.py", "--still"]),
+            ("demo video", py + ["scripts/demo.py", "--video"]),
+            ("demo still", py + ["scripts/demo.py", "--still"]),
             ("slides", here + ["tools/make_slides.py"])]
     return out
 
@@ -61,7 +61,7 @@ def main(argv=None) -> int:
     ap.add_argument("--retrain", action="store_true", help="rebuild the RL cache and retrain the 24 policies")
     ap.add_argument("--sim-python", help="the course environment's Python, for every simulation step")
     args = ap.parse_args(argv)
-    if not (HERE / "data" / "models_part2").exists() and not args.retrain:
+    if not (ROOT / "data" / "models_part2").exists() and not args.retrain:
         print("no trained policies in data/models_part2: adding --retrain")
         args.retrain = True
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -69,7 +69,7 @@ def main(argv=None) -> int:
     for name, cmd in steps(args.quick, args.retrain, args.sim_python):
         t0 = time.time()
         print(f"[{time.strftime('%H:%M:%S')}] {name} ...", flush=True)
-        p = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         text = p.stdout + p.stderr
         (LOGS / f"{re.sub(r'[^a-z0-9]+', '_', name)}.txt").write_text(text, encoding="utf-8")
         checks = [ln.strip() for ln in text.splitlines()

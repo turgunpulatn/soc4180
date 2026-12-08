@@ -1,6 +1,6 @@
 """P12's tests: the pieces we wrote, checked one by one, then whole scenes in MuJoCo.
 
-    python -m unittest test_p12 -v          # from the project folder, about 20 s
+    python tests/test_p12.py -v             # from the project folder, about 20 s
 
 Fast tests need no simulator (language, the colour check, the RL environment, the demo's
 camera maths). The scene tests run real MuJoCo scenes and check the project's central
@@ -17,7 +17,8 @@ import unittest
 
 import numpy as np
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tests/)
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 import project as P  # noqa: E402
 import rl  # noqa: E402

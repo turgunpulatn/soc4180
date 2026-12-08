@@ -1,12 +1,12 @@
 """P12, part 3: the G1 learns WHEN TO STOP LOOKING (sequential RL with PPO), not only what to report.
 
-    python stop.py                # everything: cache, train, evaluate, live check, CHECK (about 15 min)
-    python stop.py --build        # 1. every scene's turn, observed every 0.1 s for 3 s -> data/stop_cache.csv
-    python stop.py --train        # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part3/
-    python stop.py --evaluate     # 3. PPO, the fixed 2 s schedule, the best sequential rule, the oracle
-                                  #    -> results/part3/stop_results.csv, stop_training.csv, stop_log.txt
-    python stop.py --live         # 4. the chosen policy LIVE in MuJoCo, tick by tick -> results/part3/stop_live_log.txt
-    python stop.py --say "look at the scarlet ball"     # one instruction, printed tick by tick
+    python scripts/stop.py             # everything: cache, train, evaluate, live check, CHECK (about 15 min)
+    python scripts/stop.py --build     # 1. every scene's turn, observed every 0.1 s for 3 s -> data/stop_cache.csv
+    python scripts/stop.py --train     # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part3/
+    python scripts/stop.py --evaluate  # 3. PPO, the fixed 2 s schedule, the best sequential rule, the oracle
+                                       #    -> results/part3/stop_results.csv, stop_training.csv, stop_log.txt
+    python scripts/stop.py --live      # 4. the chosen policy LIVE in MuJoCo, tick by tick -> results/part3/stop_live_log.txt
+    python scripts/stop.py --say "look at the scarlet ball"  # one instruction, printed tick by tick
 
 WHY A PART 3. Parts 1 and 2 turn for a fixed 2 s and then decide once. After the turn the ball is
 already centred, so Part 2's LOOK was never worth its cost (prediction R3 failed) and its decision was
@@ -36,13 +36,16 @@ from __future__ import annotations
 
 import argparse
 import csv
+import pathlib
 import sys
 import time
 
 import numpy as np
 
-import project as P
-import rl
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+sys.path.insert(0, str(ROOT))
+import project as P  # noqa: E402
+import rl  # noqa: E402
 
 CACHE = P.DATA / "stop_cache.csv"
 MODELS = P.DATA / "models_part3"

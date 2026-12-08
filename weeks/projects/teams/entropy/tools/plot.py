@@ -17,11 +17,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # the project folder, for project.py and rl.py
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))   # the project folder, for project.py
 
 import project as P  # noqa: E402
 
-HERE = pathlib.Path(__file__).resolve().parent
 AGENTS = ("verify", "twin", "confidence")
 COLOURS = {"verify": "#2a7ab9", "twin": "#d1495b", "confidence": "#e0a030"}
 

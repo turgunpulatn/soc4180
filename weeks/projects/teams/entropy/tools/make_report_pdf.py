@@ -1,4 +1,4 @@
-"""Build the report as a designed PDF: ../P12_report.pdf (A4), from report.md.
+"""Build the report as a designed PDF: P12_report.pdf (A4), from report.md.
 
     python tools/make_report_pdf.py
 
@@ -21,10 +21,11 @@ import tempfile
 
 import markdown
 
-HERE = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
-sys.path.insert(0, str(HERE / "tools"))
-OUT = HERE.parent / "P12_report.pdf"
-FIG = HERE / "results" / "figures"
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
+sys.path.insert(0, str(ROOT / "tools"))
+OUT = ROOT / "P12_report.pdf"
+FIG = ROOT / "results" / "figures"
+MEDIA = ROOT / "media"
 
 # Each numbered section of report.md: the course requirement it answers (None: not a required section).
 REQUIRED = {
@@ -68,13 +69,13 @@ def facts():
     import make_slides
 
     d = make_slides.data()
-    logs = {"Part 1": HERE / "results" / "part1" / "run_log.txt", "Part 2": HERE / "results" / "part2" / "rl_log.txt",
-            "Part 3": HERE / "results" / "part3" / "stop_log.txt"}
+    logs = {"Part 1": ROOT / "results" / "part1" / "run_log.txt", "Part 2": ROOT / "results" / "part2" / "rl_log.txt",
+            "Part 3": ROOT / "results" / "part3" / "stop_log.txt"}
     checks = {}
     for part, path in logs.items():
         m = re.search(r"CHECK(?: \(a-c\))? (PASS|FAIL)", path.read_text(encoding="utf-8"))
         checks[part] = m.group(1) if m else "?"
-    live = re.search(r"on (\d+/\d+)", (HERE / "results" / "part2" / "rl_live_log.txt").read_text(encoding="utf-8"))
+    live = re.search(r"on (\d+/\d+)", (ROOT / "results" / "part2" / "rl_live_log.txt").read_text(encoding="utf-8"))
     return dict(false=d["false_total"], fresh=d["p1_fresh"], checks=checks, live2=live.group(1) if live else "?",
                 live3=d["stop"]["live"])
 
@@ -188,7 +189,7 @@ def first_page(f):
     ]
     table = "".join(f'<tr><td class="ok">✓</td><td>{a}</td><td><a href="{h}">{w}</a></td><td>{n}</td></tr>'
                     for a, w, h, n in rows)
-    wave, scene = (FIG / "wave_big.png").as_uri(), (FIG / "scene_wide.png").as_uri()
+    wave, scene = (MEDIA / "wave_big.png").as_uri(), (MEDIA / "scene_wide.png").as_uri()
     return f"""
 <header class="cover">
   <img class="wave" src="{wave}" alt="">
@@ -325,7 +326,7 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 
 
 def build_html(f):
-    md = (HERE / "report.md").read_text(encoding="utf-8")
+    md = (ROOT / "report.md").read_text(encoding="utf-8")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>P12 · Words to actions · Team Entropy</title>'
             f"<style>{CSS}</style></head><body>{first_page(f)}<div class=\"intro\">{body_html(md)}</div></body></html>")
 

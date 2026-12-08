@@ -1,7 +1,7 @@
 """P12's statistics: how sure are the counts, is the network's confidence a probability, and what does theory say.
 
-    python analysis.py       # no simulation, about 5 s -> results/statistics/, results/figures/calibration.png,
-                             #                                figures/risk_coverage.png
+    python scripts/analysis.py  # no simulation, about 5 s -> results/statistics/, results/figures/calibration.png,
+                                #                                figures/risk_coverage.png
 
 1. EXACT 95 % INTERVALS (Clopper-Pearson) on the headline counts of the fresh scenes, and Fisher's exact test
    for the differences that matter: "0 of 100" is not "never", it is "at most 3.6 %, with 95 % confidence".
@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import csv
 import math
+import pathlib
+import sys
 
 import matplotlib
 
@@ -29,6 +31,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+sys.path.insert(0, str(ROOT))
 import project as P  # noqa: E402
 import rl  # noqa: E402
 from tools.rl_plot import INK, MUTED, STYLE, style_axes  # noqa: E402

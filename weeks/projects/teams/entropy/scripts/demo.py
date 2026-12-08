@@ -1,12 +1,12 @@
 """The demo for the talk: captioned clips of the G1, live in a window or as an MP4.
 
-    python demo.py                    # the four demo clips, looping in a window (space: pause, n: next, f: full screen, q: quit)
-    python demo.py --interactive      # type ANY instruction; the robot acts it out, captioned, live
-    python demo.py --say "look at the scarlet ball" --agent twin --hide      # one instruction, looping
-    python demo.py --mujoco           # the same clips in MuJoCo's own viewer (orbit with the mouse; Tab: menus)
-    python demo.py --video            # -> data/demo.mp4, the video in slide 6 (then: python tools/make_slides.py)
-    python demo.py --still            # -> data/demo_still.png (the video's cover) and the slides' pictures:
-                                      #    results/figures/scene_wide.png, demo_verifier.png, demo_twin.png
+    python scripts/demo.py                # the four demo clips, looping in a window (space: pause, n: next, f: full screen, q: quit)
+    python scripts/demo.py --interactive  # type ANY instruction; the robot acts it out, captioned, live
+    python scripts/demo.py --say "look at the scarlet ball" --agent twin --hide  # one instruction, looping
+    python scripts/demo.py --mujoco       # the same clips in MuJoCo's own viewer (orbit with the mouse; Tab: menus)
+    python scripts/demo.py --video        # -> media/demo.mp4, the video in slide 6 (then: python tools/make_slides.py)
+    python scripts/demo.py --still        # -> media/demo_still.png (the video's cover) and the slides' pictures:
+                                          #    media/scene_wide.png, demo_verifier.png, demo_twin.png
 
 The live window shows exactly the frames the video is made of: the same camera, markers,
 captions and the robot's own view, rendered as the clip plays.
@@ -50,10 +50,11 @@ import time
 
 import numpy as np
 
-import project as P
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+sys.path.insert(0, str(ROOT))
+import project as P  # noqa: E402
 
-HERE = pathlib.Path(__file__).resolve().parent
-VIDEO = P.DATA / "demo.mp4"                  # make_slides.py puts it into slide 6 of ../P12_presentation.pptx
+VIDEO = P.MEDIA / "demo.mp4"                 # make_slides.py puts it into slide 6 of P12_presentation.pptx
 SEED = 3
 WORDS = "look at the {c} ball, then raise the hand on that side"
 AGENT_TEXT = {
@@ -736,15 +737,15 @@ def video(body, clips, still=False):
 
     film = Film(body)
     if still:
-        path = P.DATA / "demo_still.png"
+        path = P.MEDIA / "demo_still.png"
         path.parent.mkdir(exist_ok=True)
         Image.fromarray(film.frame(clips[1], len(clips[1]["frames"]) + 10)).save(path)
         print(f"-> {path}")
         for clip, name in ((clips[0], "demo_verifier.png"), (clips[1], "demo_twin.png")):   # the twin, in one picture
-            Image.fromarray(film.frame(clip, len(clip["frames"]) + 10)).save(P.FIGURES / name)
-            print(f"-> {P.FIGURES / name}")
+            Image.fromarray(film.frame(clip, len(clip["frames"]) + 10)).save(P.MEDIA / name)
+            print(f"-> {P.MEDIA / name}")
         body.reset()
-        scene_picture(body, P.FIGURES / "scene_wide.png")
+        scene_picture(body, P.MEDIA / "scene_wide.png")
         return 0
     path = VIDEO
     with imageio.get_writer(path, fps=film.fps, codec="libx264", quality=8, macro_block_size=8) as out:
@@ -768,8 +769,8 @@ def main(argv=None) -> int:
     ap.add_argument("--light", type=float, default=1.0, help="multiply every light (--say, --interactive)")
     ap.add_argument("--seed", type=int, default=SEED, help="the arrangement of the balls (--say, --interactive)")
     ap.add_argument("--mujoco", action="store_true", help="MuJoCo's own viewer (orbit with the mouse) instead of the window")
-    ap.add_argument("--video", action="store_true", help="write data/demo.mp4 (the video in slide 6)")
-    ap.add_argument("--still", action="store_true", help="write the video's cover (data/demo_still.png) and the slides' pictures")
+    ap.add_argument("--video", action="store_true", help="write media/demo.mp4 (the video in slide 6)")
+    ap.add_argument("--still", action="store_true", help="write the video's cover (media/demo_still.png) and the slides' pictures")
     args = ap.parse_args(argv)
     import torch
     from soc4180 import agent

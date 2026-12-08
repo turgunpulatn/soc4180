@@ -1,8 +1,8 @@
 """P12, the "why" runs: the explanations in report.md section 6, each tested.
 
-    python why.py                              # ~1 min -> data/rerun_why.csv (results/part1/why.csv is the report's run)
-    python why.py --pixels                     # the colour tests pixel by pixel -> data/rerun_why_pixels.csv
-    python why.py --turn                       # version 1's turn against ours   -> data/rerun_why_turn.csv
+    python scripts/why.py                      # ~1 min -> runs/why.csv (results/part1/why.csv is the report's run)
+    python scripts/why.py --pixels             # the colour tests pixel by pixel -> runs/why_pixels.csv
+    python scripts/why.py --turn               # version 1's turn against ours   -> runs/why_turn.csv
 
 H1. Version 1's verifier refused balls that were really there because its colour test
     (week 11's: RGB distance <= 0.25 from the ball's colour, Eyes.colour_at) misreads the
@@ -26,8 +26,8 @@ import sys
 
 import numpy as np
 
-HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+sys.path.insert(0, str(ROOT))
 import project as P  # noqa: E402  (the same scene, turn, check and settings as the experiment)
 
 CONDITIONS = ("present", "absent", "present_dim")
@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     from soc4180 import agent, vision
 
     ap = argparse.ArgumentParser(description="the runs behind the report's explanations (H1, H2)")
-    ap.add_argument("--out", default=str(P.DATA / "rerun_why.csv"), help="where to write the CSV (default data/rerun_why.csv)")
+    ap.add_argument("--out", default=str(P.RUNS / "why.csv"), help="where to write the CSV (default runs/why.csv)")
     out = pathlib.Path(ap.parse_args(argv).out)
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(4)
@@ -100,13 +100,13 @@ def ball_geoms(model):
     return out
 
 
-def pixels(body, eyes, seeds=range(1, 21), out=P.DATA / "rerun_why_pixels.csv"):
+def pixels(body, eyes, seeds=range(1, 21), out=P.RUNS / "why_pixels.csv"):
     """The colour tests pixel by pixel, on the first picture of each scene, normal and half light.
 
     MuJoCo's segmentation picture says which object every pixel shows, so each ball's pixels are
     known exactly. For each, does the hue test (project.py) and the RGB test (week 11: nearest
     reference within 0.25) read the ball's own colour? And how near does any pixel that is NOT a
-    ball (floor, sky, robot) come to a ball's hue? -> data/rerun_why_pixels.csv
+    ball (floor, sky, robot) come to a ball's hue? -> runs/why_pixels.csv
     (results/part1/why_pixels.csv is the report's run, kept as it is)
     """
     import mujoco
@@ -172,10 +172,10 @@ def pixels(body, eyes, seeds=range(1, 21), out=P.DATA / "rerun_why_pixels.csv"):
     print(f"-> {out}")
 
 
-def turn_trace(body, eyes, seeds=(3, 16), out=P.DATA / "rerun_why_turn.csv"):
+def turn_trace(body, eyes, seeds=(3, 16), out=P.RUNS / "why_turn.csv"):
     """Version 1's turn (gain 0.8, one jump per 0.1 s, no deadband) against project.py's, waist every 0.1 s.
 
-    -> data/rerun_why_turn.csv (results/part1/why_turn.csv is the report's run, kept as it is).
+    -> runs/why_turn.csv (results/part1/why_turn.csv is the report's run, kept as it is).
     Reversals = changes of direction of more than 0.5 deg after the first 0.5 s.
     """
     rows = []

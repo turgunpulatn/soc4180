@@ -18,43 +18,43 @@ verifier 0 out of 20. `CHECK PASS`. Details are in [report.md](report.md).
 
 ```text
 entropy/
-├── README.md          start here
-├── proposal.md        the question and the predictions, dated before the runs
-├── report.md          the report
-├── P12_report.pdf     the same report as a designed PDF (made by tools/make_report_pdf.py)
-├── presentation.md    the talk, minute by minute, and questions to expect
-├── P12_presentation.pptx   the slides (15 + 4 backup, the demo video inside); made by tools/make_slides.py
-├── results.csv        Part 1 results, one row per scene and agent
+├── README.md               start here
+├── proposal.md             the question and the predictions, dated before the runs
+├── report.md               the report
+├── P12_report.pdf          the same report as a PDF
+├── presentation.md         the talk, minute by minute, and questions to expect
+├── P12_presentation.pptx   the slides (15 + 4 backup, the demo video inside)
+├── project.py              Part 1: the experiment, the twin and the CHECK (run this for the check-in)
+├── results.csv             Part 1 results, one row per scene and agent
 │
-├── project.py         Part 1: the experiment, the twin and the CHECK  (run this for the check-in)
-├── why.py             Part 1: the runs behind our explanations
-├── rl.py              Part 2: PPO learns when to refuse
-├── stop.py            Part 3: PPO learns when to stop looking
-├── analysis.py        statistics: confidence intervals, calibration, Chow's rule
-├── demo.py            the demo for the presentation
-├── reproduce.py       runs everything and prints one summary
-├── test_p12.py        the tests
+├── scripts/
+│   ├── why.py              Part 1: the runs behind our explanations
+│   ├── rl.py               Part 2: PPO learns when to refuse
+│   ├── stop.py             Part 3: PPO learns when to stop looking
+│   ├── analysis.py         statistics: confidence intervals, calibration, Chow's rule
+│   ├── demo.py             the demo for the talk
+│   └── reproduce.py        runs everything and prints one summary
+├── tests/                  the tests (test_p12.py)
+├── tools/                  makes the figures, the slides and the PDF
 │
-├── tools/             helpers: the figures (plot.py, rl_plot.py), the slides (make_slides.py), the PDF (make_report_pdf.py)
-│
-├── results/           everything we measured
-│   ├── part1/         confidence sweep, the "why" runs, fresh/ (100 new scenes), reruns/ (other machines)
-│   ├── part2/         PPO results, training, live check
-│   ├── part3/         stopping results, training, live check
-│   ├── statistics/    intervals, Chow's rule
-│   ├── figures/       every figure in the report and the slides
-│   └── old_versions/  version 1 of each part, kept as it was (part1_v1, part2_v1, part3_v1)
-│
-└── data/              what the scripts need
-    ├── heatnet.pt     the course's network
-    ├── models_part2/  trained PPO policies for Part 2
-    ├── models_part3/  trained PPO policies for Part 3
-    ├── rl_cache.csv, stop_cache.csv   the simulated scenes the RL trains on
-    ├── demo.mp4       the demo video (also inside slide 6)
-    └── old_versions/  version 1's policies and cache
+├── results/                everything we measured
+│   ├── part1/              confidence sweep, the "why" runs, fresh/ (100 new scenes), reruns/ (other machines)
+│   ├── part2/              PPO results, training, live check
+│   ├── part3/              stopping results, training, live check
+│   ├── statistics/         intervals, Chow's rule
+│   ├── figures/            the plots in the report and the slides
+│   └── old_versions/       version 1 of each part, kept as it was
+├── media/                  the demo video and the pictures in the slides
+├── data/                   what the scripts need
+│   ├── heatnet.pt          the course's network
+│   ├── rl_cache.csv, stop_cache.csv     the simulated scenes the RL trains on
+│   ├── models_part2/, models_part3/     the trained PPO policies
+│   └── old_versions/       version 1's policies and cache
+└── runs/                   your re-runs go here (not in git)
 ```
 
-A re-run never overwrites `results.csv` or `results/`. It writes to `data/` instead.
+A re-run of Part 1 writes to `runs/`, so `results.csv` and `results/` stay as the report quotes them.
+The RL scripts rewrite their own files in `results/`, with the same numbers.
 
 ## How to run
 
@@ -70,13 +70,13 @@ The demo: type an instruction and the robot does it in a window (press `f` for f
 `look at the crimson ball`, `raise the left hand`, then `:hide` and `:agent twin`:
 
 ```powershell
-python demo.py --interactive
+python scripts/demo.py --interactive
 ```
 
 The demo clips in MuJoCo's own viewer (what we show first in the talk):
 
 ```powershell
-python demo.py --mujoco
+python scripts/demo.py --mujoco
 ```
 
 The course template's replay in MuJoCo's viewer, the two-step instruction: ball behind the robot,
@@ -93,40 +93,46 @@ python project.py --say "look at the scarlet ball, then raise the hand on that s
 ```
 
 ```powershell
-python rl.py --say "look at the crimson ball"
+python scripts/rl.py --say "look at the crimson ball"
 ```
 
 ```powershell
-python stop.py --say "look at the scarlet ball" --seed 3
+python scripts/stop.py --say "look at the scarlet ball" --seed 3
+```
+
+The tests (about 20 seconds):
+
+```powershell
+python tests/test_p12.py
 ```
 
 Everything at once: tests, all three parts, statistics, figures, video and slides (about 5 minutes;
 the slides need python-pptx):
 
 ```powershell
-python reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe
+python scripts/reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe
 ```
 
-Retraining from scratch: `python rl.py` (about 25 min) and `python stop.py` (about 15 min).
+Retraining from scratch: `python scripts/rl.py` (about 25 min) and `python scripts/stop.py` (about 15 min).
 
 ## Course requirements
 
 | requirement | where |
 | --- | --- |
-| Use RL | Part 2 (`rl.py`) and Part 3 (`stop.py`): Stable-Baselines3 PPO, as in week 8 |
+| Use RL | Part 2 (`scripts/rl.py`) and Part 3 (`scripts/stop.py`): Stable-Baselines3 PPO, as in week 8 |
 | Use the G1 | every result is a G1 scene in MuJoCo: it turns its waist and raises an arm |
 | Python | all of it |
 | The twin | the same agent with the verification step removed (`project.py`) |
 | Prediction before the run | `proposal.md`, dated 2026-11-27 (Part 2: 11-28, Part 3: 12-04) |
 | The CHECK | the last line of `python project.py --no-viewer` |
 | Every number from a CSV | `results.csv` and `results/` |
-| Presentation + demo | `presentation.md`; the demo runs live in MuJoCo's viewer (`demo.py --mujoco`), the video in slide 6 is the backup; slide 2 of the deck maps every requirement to its slide |
+| Presentation + demo | `presentation.md`; the demo runs live in MuJoCo's viewer (`scripts/demo.py --mujoco`), the video in slide 6 is the backup; slide 2 of the deck maps every requirement to its slide |
 
 ## Who did what
 
 | part | files | member |
 | --- | --- | --- |
-| Part 1: new word and skill, the hue check, the twin, the CHECK | `project.py`, `why.py` | [name] |
-| Part 2: PPO learns when to refuse | `rl.py`, `tools/rl_plot.py` | [name] |
-| Part 3 and statistics | `stop.py`, `analysis.py` | [name] |
-| Demo, figures, slides, tests | `demo.py`, `tools/`, `test_p12.py`, `reproduce.py` | [name] |
+| Part 1: new word and skill, the hue check, the twin, the CHECK | `project.py`, `scripts/why.py` | [name] |
+| Part 2: PPO learns when to refuse | `scripts/rl.py`, `tools/rl_plot.py` | [name] |
+| Part 3 and statistics | `scripts/stop.py`, `scripts/analysis.py` | [name] |
+| Demo, figures, slides, tests | `scripts/demo.py`, `tools/`, `tests/`, `scripts/reproduce.py` | [name] |

@@ -261,11 +261,12 @@ Next experiments:
 From this folder, with the course environment:
 
 ```powershell
-python project.py --no-viewer          # Part 1: results.csv, the table and the CHECK line
-python reproduce.py --sim-python <course python>   # everything: tests, Parts 1-3, statistics, figures
-python rl.py                           # retrain Part 2 (about 25 min)
-python stop.py                         # retrain Part 3 (about 15 min)
+python project.py --no-viewer          # Part 1: the table and the CHECK line
+python scripts/reproduce.py --sim-python <course python>   # everything: tests, Parts 1-3, statistics, figures
+python scripts/rl.py                   # retrain Part 2 (about 25 min)
+python scripts/stop.py                 # retrain Part 3 (about 15 min)
 ```
 
 Machine: Windows 11 laptop, Intel Core i7-13700HX, CPU only, MuJoCo 3.12. `reproduce.py` takes
-about 5 minutes. A re-run writes to `data/` and never overwrites `results.csv` or `results/`.
+about 5 minutes. A re-run of Part 1 writes to `runs/` and never overwrites `results.csv` or `results/`;
+the RL scripts rewrite their own files in `results/` with the same numbers.

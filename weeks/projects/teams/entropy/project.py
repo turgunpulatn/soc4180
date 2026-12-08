@@ -1,6 +1,6 @@
 """P12, words to actions: when should the agent refuse, and does checking with pixels make it refuse?
 
-    python project.py                 # battery -> data/rerun_results.csv, CHECK, replay (results/ is never touched)
+    python project.py                 # battery -> runs/results.csv, CHECK, replay (results/ is never touched)
     python project.py --no-viewer     # headless
     python project.py --seeds 5       # a quick run (5 scenes per cell)
     python project.py --say "look at the scarlet ball, then raise the hand on that side"
@@ -80,9 +80,11 @@ RESULTS_CSV = HERE / "results.csv"                   # Part 1, one row per scene
 RESULTS = HERE / "results"                           # every other number the report quotes, and the figures
 PART1, PART2, PART3 = RESULTS / "part1", RESULTS / "part2", RESULTS / "part3"   # one folder per part
 STATS = RESULTS / "statistics"                       # analysis.py
-FIGURES = RESULTS / "figures"                        # every figure in the report and the slides
+FIGURES = RESULTS / "figures"                        # every plot in the report and the slides
 OLD = RESULTS / "old_versions"                       # version 1 of each part, kept as it was
-DATA = HERE / "data"                                 # what the scripts need: the network, the RL models, the video
+DATA = HERE / "data"                                 # what the scripts need: the network, the RL caches and models
+MEDIA = HERE / "media"                               # the demo video and the pictures in the slides (demo.py)
+RUNS = HERE / "runs"                                 # where a re-run writes, so results/ stays as the report quotes it
 CHECKPOINT = DATA / "heatnet.pt"      # old week 15 ground.py, default settings (git 7e79ce0)
 NAMES = ("red", "green", "blue", "yellow")
 
@@ -406,8 +408,8 @@ def main(argv=None) -> int:
                     help="first scene seed (1: the report's scenes; 401: fresh scenes the code was never tuned on)")
     ap.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=list(CONDITIONS))
     ap.add_argument("--say", default=None, help="one instruction, run once by each agent, then replayed")
-    ap.add_argument("--out", default=str(DATA / "rerun_results.csv"),
-                    help="where to write (default data/rerun_results.csv; ./results.csv is the report's run, kept as it is)")
+    ap.add_argument("--out", default=str(RUNS / "results.csv"),
+                    help="where to write (default runs/results.csv; ./results.csv is the report's run, kept as it is)")
     ap.add_argument("--no-viewer", action="store_true")
     ap.add_argument("--demo-only", action="store_true", help="skip the battery; replay two_step_absent")
     ap.add_argument("--demo-seed", type=int, default=3)

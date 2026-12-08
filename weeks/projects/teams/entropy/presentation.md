@@ -2,21 +2,21 @@
 
 Every number here is in `results.csv` or `results/` (`part1/`, `part2/`, `part3/`, `statistics/`, `old_versions/`). Have them open in a second window so you can show the row when asked.
 
-The deck is `../P12_presentation.pptx` (PowerPoint, in the project folder; the demo video is inside
-slide 6, and these notes are in its speaker notes too): open it in PowerPoint and press **F5** to start.
+The deck is `P12_presentation.pptx` in this folder (the demo video is inside slide 6, and these
+notes are in its speaker notes too): open it in PowerPoint and press **F5** to start.
 Arrow keys or click to move; during questions, type a slide number and press **Enter** (`9` Enter)
 to jump to it. Presenter View (Alt+F5) shows these speaker notes on your laptop only.
 
 ## Before the day
 
-1. On the presenting laptop, run `python reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe` (README, *How to run*)
+1. On the presenting laptop, run `python scripts/reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe` (README, *How to run*)
    and check that it ends with `ALL GOOD`: the tests, `CHECK PASS`, `PART 2 CHECK PASS`, `PART 3 CHECK (a-c) PASS`, live 40/40 twice.
    If a count differs by one from the slides, that is another machine (report sections 4 and 10), not an
    error: judge by the margins (0 vs 20).
-2. Rehearse the demo. First `python demo.py --mujoco`: the four clips in MuJoCo's own viewer
+2. Rehearse the demo. First `python scripts/demo.py --mujoco`: the four clips in MuJoCo's own viewer
    (about 10 s to compute; the captions are in the corners, orbit with the mouse). Then
-   `python demo.py`: the same clips in a captioned window, with the robot's own view in the corner.
-   Then `python demo.py --interactive` with the instructions under slide 6 below.
+   `python scripts/demo.py`: the same clips in a captioned window, with the robot's own view in the corner.
+   Then `python scripts/demo.py --interactive` with the instructions under slide 6 below.
    `python project.py --demo-only` is the course template's own replay, if someone asks for it.
 3. The fallback is already made: the demo video is inside slide 6 (click it to play it). Say it is a recording if you use it.
 4. Decide who presents which slides: everyone should present something, and everyone should be
@@ -35,7 +35,7 @@ Slide 2 is a map: every course requirement and the slide that shows it.
 | 0.5-1.5 | **3. Question and prediction** | Read the question as written in the proposal, then the six predictions with their numbers and the reason we gave for each. They were dated 2026-11-27, *before* the first run, together with the CHECK rule. Parts 2 and 3 have their own dated predictions. |
 | 1.5-2.25 | **4. Setup and the twin** | Parse -> HeatNet -> turn -> **check** -> act. The twin is the same agent with **one change**: the check is removed. Same scenes, seeds and movement, so the check is the only cause of a difference. The two pictures are one scene at the same moment: the verifier refuses, the twin raises a hand for nothing. |
 | 2.25-2.75 | **5. What we added** | “scarlet” (taught) and “crimson” (not taught); the skill “raise the hand on that side”; the hue check; the RL learner. Below: the course code we started from, and the licences. |
-| 2.75-4.25 | **6. Live demo** (`python demo.py --mujoco`) | Run it live in MuJoCo's viewer; if there is time, show `python demo.py` too, which adds the **robot's own view**. Point at the **gaze ray**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If the live demo fails, click the video in the slide and **say it is a recording**. If there is time: `python demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
+| 2.75-4.25 | **6. Live demo** (`python scripts/demo.py --mujoco`) | Run it live in MuJoCo's viewer; if there is time, show `python scripts/demo.py` too, which adds the **robot's own view**. Point at the **gaze ray**. Clip 1: ball behind; the verifier turns, sees no yellow, **refuses**. Clip 2: the twin, same turn, **raises a hand for nothing**. Clip 3: correct hand. Clip 4: PPO refuses. If the live demo fails, click the video in the slide and **say it is a recording**. If there is time: `python scripts/demo.py --interactive` and let the audience choose (`look at the scarlet ball`, `look at the crimson ball`, `:hide`, `:agent twin`). |
 | 4.25-5.25 | **7. Table and CHECK line** | The table is `results.csv`. Read the absent row: twin 20 of 20, verifier 0. Two-step, ball absent: the twin raised a hand 20 times, the verifier never. False “done” over 140 scenes: 0 / 12 / 44; on 700 fresh scenes, code frozen: 1 / 73 / 208. Then the CHECK line exactly as `project.py` prints it: **CHECK PASS**, with the rule from the proposal. |
 | 5.25-6 | **8. Why** | Two explanations, each tested by a run (`why.py`). The twin fails because the network always answers: absent balls reach a peak of 1.00 on the first picture. The verifier works because it asks a second sense: in dim light the RGB test says “done” 0/20, the hue test 18/20. That is also why prediction 6 failed. |
 | 6-6.25 | **9. The confidence trap** | Could a confidence threshold replace the check? No threshold separates present from absent balls (0.94 after the turn, 1.00 before it). |

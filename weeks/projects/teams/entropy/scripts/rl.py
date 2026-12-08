@@ -1,12 +1,12 @@
 """P12, part 2: the G1 LEARNS when to refuse, with PPO (week 8), instead of a rule we wrote.
 
-    python rl.py                  # everything: build the cache, train, evaluate, live check, CHECK (about 25 min)
-    python rl.py --build          # 1. simulate the training and test scenes once -> data/rl_cache.csv
-    python rl.py --train          # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part2/*.zip
-    python rl.py --evaluate       # 3. every policy and the simple-rule baseline     -> results/part2/rl_results.csv, rl_log.txt
-    python rl.py --live           # 4. the chosen policy LIVE in MuJoCo, Part 1's conditions -> rl_live.csv, rl_live_log.txt
-    python rl.py --demo           # replay: the learned agent on the two-step task, ball in view, then ball behind it
-    python rl.py --say "look at the scarlet ball, then raise the hand on that side"
+    python scripts/rl.py             # everything: build the cache, train, evaluate, live check, CHECK (about 25 min)
+    python scripts/rl.py --build     # 1. simulate the training and test scenes once -> data/rl_cache.csv
+    python scripts/rl.py --train     # 2. PPO: 2 agents x 4 lambdas x 3 seeds, in parallel -> data/models_part2/*.zip
+    python scripts/rl.py --evaluate  # 3. every policy and the simple-rule baseline     -> results/part2/rl_results.csv, rl_log.txt
+    python scripts/rl.py --live      # 4. the chosen policy LIVE in MuJoCo, Part 1's conditions -> rl_live.csv, rl_live_log.txt
+    python scripts/rl.py --demo      # replay: the learned agent on the two-step task, ball in view, then ball behind it
+    python scripts/rl.py --say "look at the scarlet ball, then raise the hand on that side"
 
 THE MDP (proposal.md section 8, written before the first run). After project.py's
 2 s turn, the agent sees only what it can sense, and picks one of three actions:
@@ -53,9 +53,10 @@ import time
 
 import numpy as np
 
-import project as P
+ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in scripts/)
+sys.path.insert(0, str(ROOT))
+import project as P  # noqa: E402
 
-HERE = pathlib.Path(__file__).resolve().parent
 CACHE = P.DATA / "rl_cache.csv"
 MODELS = P.DATA / "models_part2"
 NAMES = P.NAMES
