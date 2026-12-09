@@ -54,7 +54,7 @@ the middle.
 Libraries (all from the course `uv.lock`): MuJoCo (Apache-2.0), Stable-Baselines3 and Gymnasium
 (MIT), PyTorch (BSD), NumPy (BSD), Matplotlib, imageio (BSD). The G1 model is the course's
 (`vendor/ubrain/g1_body`, Apache-2.0). Only for the documents, not for any result: python-pptx (MIT)
-builds the slides and Python-Markdown (BSD) the PDF of this report.
+built our first draft of the slides and Python-Markdown (BSD) the PDF of this report.
 
 **Mistakes we fixed along the way.** After the first full run we found three problems and fixed them
 without changing the predictions or the check rule. Version 1 is kept in `results/old_versions/part1_v1/`.

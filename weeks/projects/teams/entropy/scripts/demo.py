@@ -4,7 +4,7 @@
     python scripts/demo.py --interactive  # type ANY instruction; the robot acts it out, captioned, live
     python scripts/demo.py --say "look at the scarlet ball" --agent twin --hide  # one instruction, looping
     python scripts/demo.py --mujoco       # the same clips in MuJoCo's own viewer (orbit with the mouse; Tab: menus)
-    python scripts/demo.py --video        # -> media/demo.mp4, the video in slide 6 (then: python tools/make_slides.py)
+    python scripts/demo.py --video        # -> media/demo.mp4, the video in slide 5 of the deck
     python scripts/demo.py --still        # -> media/demo_still.png (the video's cover) and the slides' pictures:
                                           #    media/scene_wide.png, demo_verifier.png, demo_twin.png
 
@@ -54,7 +54,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (th
 sys.path.insert(0, str(ROOT))
 import project as P  # noqa: E402
 
-VIDEO = P.MEDIA / "demo.mp4"                 # make_slides.py puts it into slide 6 of P12_presentation.pptx
+VIDEO = P.MEDIA / "demo.mp4"                 # the video in slide 5 of P12_presentation.pptx
 SEED = 3
 WORDS = "look at the {c} ball, then raise the hand on that side"
 AGENT_TEXT = {
@@ -769,7 +769,7 @@ def main(argv=None) -> int:
     ap.add_argument("--light", type=float, default=1.0, help="multiply every light (--say, --interactive)")
     ap.add_argument("--seed", type=int, default=SEED, help="the arrangement of the balls (--say, --interactive)")
     ap.add_argument("--mujoco", action="store_true", help="MuJoCo's own viewer (orbit with the mouse) instead of the window")
-    ap.add_argument("--video", action="store_true", help="write media/demo.mp4 (the video in slide 6)")
+    ap.add_argument("--video", action="store_true", help="write media/demo.mp4 (the video in slide 5)")
     ap.add_argument("--still", action="store_true", help="write the video's cover (media/demo_still.png) and the slides' pictures")
     args = ap.parse_args(argv)
     import torch

@@ -23,7 +23,7 @@ entropy/
 ├── report.md               the report
 ├── P12_report.pdf          the same report as a PDF
 ├── presentation.md         the talk, minute by minute, and questions to expect
-├── P12_presentation.pptx   the slides (15 + 4 backup, the demo video inside)
+├── P12_presentation.pptx   the final slides (11 + 4 backup, the demo video inside)
 ├── project.py              Part 1: the experiment, the twin and the CHECK (run this for the check-in)
 ├── results.csv             Part 1 results, one row per scene and agent
 │
@@ -35,7 +35,7 @@ entropy/
 │   ├── demo.py             the demo for the talk
 │   └── reproduce.py        runs everything and prints one summary
 ├── tests/                  the tests (test_p12.py)
-├── tools/                  makes the figures, the slides and the PDF
+├── tools/                  makes the figures, the PDF and a draft of the slides
 │
 ├── results/                everything we measured
 │   ├── part1/              confidence sweep, the "why" runs, fresh/ (100 new scenes), reruns/ (other machines)
@@ -44,7 +44,7 @@ entropy/
 │   ├── statistics/         intervals, Chow's rule
 │   ├── figures/            the plots in the report and the slides
 │   └── old_versions/       version 1 of each part, kept as it was
-├── media/                  the demo video and the pictures in the slides
+├── media/                  the demo video and the pictures we made of the scene
 ├── data/                   what the scripts need
 │   ├── heatnet.pt          the course's network
 │   ├── rl_cache.csv, stop_cache.csv     the simulated scenes the RL trains on
@@ -66,24 +66,26 @@ The main experiment (about 1 minute; prints the table and `CHECK PASS`):
 python project.py --no-viewer
 ```
 
-The demo: type an instruction and the robot does it in a window (press `f` for full screen). Try `look at the scarlet ball`,
-`look at the crimson ball`, `raise the left hand`, then `:hide` and `:agent twin`:
+The live demo in the talk (slide 5): the course template's replay in MuJoCo's viewer, the two-step
+instruction. Ball behind the robot: the verifier stops and the twin raises a hand; then ball in view:
+the verifier raises the correct hand.
+
+```powershell
+python project.py --demo-only
+```
+
+Type your own instruction and the robot does it in a window (press `f` for full screen). Try
+`look at the scarlet ball`, `look at the crimson ball`, `raise the left hand`, then `:hide`, `:agent twin`
+and `:agent rl` (the PPO agent):
 
 ```powershell
 python scripts/demo.py --interactive
 ```
 
-The demo clips in MuJoCo's own viewer (what we show first in the talk):
+All four clips of the demo video, in MuJoCo's own viewer:
 
 ```powershell
 python scripts/demo.py --mujoco
-```
-
-The course template's replay in MuJoCo's viewer, the two-step instruction: ball behind the robot,
-the verifier stops and the twin raises a hand; then ball in view, the verifier raises the correct hand:
-
-```powershell
-python project.py --demo-only
 ```
 
 One instruction with each part's agent:
@@ -106,8 +108,8 @@ The tests (about 20 seconds):
 python tests/test_p12.py
 ```
 
-Everything at once: tests, all three parts, statistics, figures, video and slides (about 5 minutes;
-the slides need python-pptx):
+Everything at once: tests, all three parts, statistics, figures and the video (about 5 minutes). It
+also draws a draft of the slides into `runs/` (needs python-pptx); the final deck is never touched:
 
 ```powershell
 python scripts/reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe
@@ -126,7 +128,7 @@ Retraining from scratch: `python scripts/rl.py` (about 25 min) and `python scrip
 | Prediction before the run | `proposal.md`, dated 2026-11-27 (Part 2: 11-28, Part 3: 12-04) |
 | The CHECK | the last line of `python project.py --no-viewer` |
 | Every number from a CSV | `results.csv` and `results/` |
-| Presentation + demo | `presentation.md`; the demo runs live in MuJoCo's viewer (`scripts/demo.py --mujoco`), the video in slide 6 is the backup; slide 2 of the deck maps every requirement to its slide |
+| Presentation + demo | `P12_presentation.pptx` and `presentation.md`; the demo runs live in MuJoCo's viewer (`python project.py --demo-only`), the video in slide 5 is the backup; backup slide 12 maps every requirement to its slide |
 
 ## Who did what
 

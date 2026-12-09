@@ -1,17 +1,18 @@
-r"""Reproduce P12 in one command: tests, Part 1, Parts 2 and 3 (RL), the statistics, figures, demo video, the slides, one summary.
+r"""Reproduce P12 in one command: tests, Part 1, Parts 2 and 3 (RL), the statistics, figures, demo video, a draft of the slides, one summary.
 
     python scripts/reproduce.py --sim-python <course repo>\.venv\Scripts\python.exe     (about 5 min)
     python scripts/reproduce.py --quick ...    # the tests, then a 5-scene Part 1 and the RL evaluation   (about 1 min)
     python scripts/reproduce.py --retrain ...  # also rebuild both RL caches and retrain all 48 policies   (about 45 min)
 
 The simulation steps run in the course environment (--sim-python: MuJoCo 3.12, as uv.lock pins it,
-where every version 2 number was made); the slides need python-pptx, so they run in the Python that
+where every version 2 number was made); the draft slides need python-pptx, so they run in the Python that
 starts this script. Without --sim-python, everything runs in that one Python.
 
 Each step runs its own script, exactly as a reader would run it, and its printed output goes to
 `runs/logs/<step>.txt`. The summary at the end collects every CHECK line and stops at the first
 failing step. Part 1 and why.py re-run into `runs/`, so `results/` (the numbers the report quotes)
 is never overwritten; the RL evaluation and live check rewrite their files in `results/` identically.
+The draft slides go to `runs/`; the final deck, P12_presentation.pptx, is never rebuilt.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ def steps(quick, retrain, sim_python=None):
             ("rl figures", py + ["tools/rl_plot.py"]),
             ("demo video", py + ["scripts/demo.py", "--video"]),
             ("demo still", py + ["scripts/demo.py", "--still"]),
-            ("slides", here + ["tools/make_slides.py"])]
+            ("draft slides", here + ["tools/make_slides.py"])]
     return out
 
 

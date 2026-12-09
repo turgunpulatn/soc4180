@@ -1,5 +1,6 @@
-"""Build the presentation: P12_presentation.pptx (15 slides for the talk and 4 backup slides,
-speaker notes, the demo video inside).
+"""Build a draft of the slides from the result files: runs/P12_presentation_draft.pptx (15 slides for
+the talk and 4 backup slides, speaker notes, the demo video inside). Our final deck is
+P12_presentation.pptx; this script never overwrites it.
 
     python tools/make_slides.py
 
@@ -28,7 +29,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent   # the project folder (this file is in tools/)
-OUT = ROOT / "P12_presentation.pptx"
+OUT = ROOT / "runs" / "P12_presentation_draft.pptx"     # a draft, never the final P12_presentation.pptx
 FIG = ROOT / "results" / "figures"
 MEDIA = ROOT / "media"
 VIDEO, POSTER = MEDIA / "demo.mp4", MEDIA / "demo_still.png"
@@ -1126,7 +1127,7 @@ def main(argv=None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description="build the slides")
-    ap.add_argument("--out", default=str(OUT), help=f"where to write the deck (default: {OUT.name} in the project folder)")
+    ap.add_argument("--out", default=str(OUT), help=f"where to write the draft (default: runs/{OUT.name})")
     out = pathlib.Path(ap.parse_args(argv).out)
     out.parent.mkdir(parents=True, exist_ok=True)
     for f in (VIDEO, POSTER):
